@@ -21,6 +21,7 @@ export const DRAFT_REROLL_COST = 15;
 export const PITY_DRAFTS = 6;
 export const COMMON_FLOOR_SECTOR = 4;
 export const COMMON_FLOOR_MULT = 0.5;
+export const MINIBOSS_DRAFT_FLOOR: PerkRarity = "uncommon";
 
 const RARITY_RANK: Record<PerkRarity, number> = {
   common: 0,

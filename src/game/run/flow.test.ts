@@ -7,16 +7,20 @@ import {
   banishPerkChoice,
   completeNode,
   endRun,
+  JUMPS_PER_TIDE,
   jumpTo,
   rerollPerkDraft,
   resolveRunBattle,
+  startContractRun,
   startRun,
 } from "@/game/run/flow";
+import { hubBudgetBonus } from "@/game/chart/engine";
+import { CONTRACTS } from "@/data/contracts";
 import { ALL_PERKS } from "@/data/perks";
 import { STARTER_DECK } from "@/data/decks";
 import { deckPoints } from "@/data/metaShop";
 import { hangarBudget } from "@/data/milestones";
-import { DECK_CAP } from "@/game/economy/prices";
+import { HANGAR_DECK_CAP } from "@/data/metaShop";
 import { totalXpForLevel } from "@/game/xp";
 import { useAppStore } from "@/stores/appStore";
 import { useBattleStore } from "@/stores/battleStore";
@@ -73,17 +77,19 @@ describe("run flow", () => {
     expect(useRunStore.getState().position).toBe(before);
   });
 
-  it("raises tide on the 4th jump", () => {
+  it("raises tide on the 5th jump", () => {
+    expect(JUMPS_PER_TIDE).toBe(5);
     startRun(7);
     const map = useRunStore.getState().map;
     if (map === null) throw new Error("map missing");
-    const path = pathFrom(map, START_NODE_ID, 4);
-    expect(path.length).toBe(4);
-    for (let i = 0; i < 3; i += 1) {
+    const path = pathFrom(map, START_NODE_ID, JUMPS_PER_TIDE);
+    expect(path.length).toBe(JUMPS_PER_TIDE);
+    for (let i = 0; i < JUMPS_PER_TIDE - 1; i += 1) {
       expect(jumpTo(path[i] as NodeId)).toBe(true);
       expect(useRunStore.getState().tide).toBe(0);
+      expect(useRunStore.getState().jumpsSinceTide).toBe(i + 1);
     }
-    expect(jumpTo(path[3] as NodeId)).toBe(true);
+    expect(jumpTo(path[JUMPS_PER_TIDE - 1] as NodeId)).toBe(true);
     expect(useRunStore.getState().tide).toBe(1);
     expect(useRunStore.getState().jumpsSinceTide).toBe(0);
   });
@@ -223,7 +229,7 @@ describe("hangar budget at run start", () => {
 
   it("trims a saved deck that no longer fits the live budget", () => {
     const budget = hangarBudget(1);
-    const overBudget = Array.from<string>({ length: DECK_CAP }).fill("red-d6");
+    const overBudget = Array.from<string>({ length: HANGAR_DECK_CAP }).fill("red-d6");
     expect(deckPoints(overBudget)).toBeGreaterThan(budget);
     seedProfile({ hangar: { deck: overBudget } });
 
@@ -241,6 +247,70 @@ describe("hangar budget at run start", () => {
 
     expect(runDeck()).toEqual([...STARTER_DECK]);
     expect(useMetaStore.getState().hangar.deck).toEqual([...STARTER_DECK]);
+  });
+
+  const chartless = CONTRACTS.filter(
+    (contract) => contract.setup.chartDisabled === true,
+  ).map((contract) => contract.id);
+
+  const keeper = CONTRACTS.find(
+    (contract) =>
+      contract.setup.chartDisabled !== true &&
+      contract.setup.deckPreset === undefined &&
+      contract.setup.ship === undefined,
+  );
+
+  it("fits a contract without the chart to the budget its nodes do not move, for that run only", () => {
+    expect(hubBudgetBonus(["hub-o12"])).toBe(1);
+    const saved = [...STARTER_DECK, "red-d6", "grey-d4"];
+    expect(deckPoints(saved)).toBe(hangarBudget(1, 1));
+    expect(chartless.length).toBeGreaterThan(0);
+
+    for (const id of chartless) {
+      abandonRun();
+      seedProfile({ chartPicks: ["hub-o12"], hangar: { deck: [...saved] } });
+
+      startContractRun(id);
+
+      expect(deckPoints(runDeck())).toBeLessThanOrEqual(hangarBudget(1));
+      expect(useMetaStore.getState().hangar.deck).toEqual(saved);
+    }
+
+    abandonRun();
+    seedProfile({ chartPicks: ["hub-o12"], hangar: { deck: [...saved] } });
+    startRun(99);
+    expect(runDeck()).toEqual(saved);
+
+    expect(keeper).toBeDefined();
+    if (keeper === undefined) return;
+    abandonRun();
+    seedProfile({ chartPicks: ["hub-o12"], hangar: { deck: [...saved] } });
+    startContractRun(keeper.id);
+    expect(runDeck()).toEqual(saved);
+  });
+
+  it("does not take Prism Cascade's two points from a contract without the chart", () => {
+    expect(hubBudgetBonus(["prismatic-key2"])).toBe(-2);
+    const saved = [...STARTER_DECK, "red-d6"];
+    expect(deckPoints(saved)).toBe(hangarBudget(1));
+
+    for (const id of chartless) {
+      abandonRun();
+      seedProfile({ chartPicks: ["prismatic-key2"], hangar: { deck: [...saved] } });
+
+      startContractRun(id);
+
+      expect(runDeck()).toEqual(saved);
+      expect(useMetaStore.getState().hangar.deck).toEqual(saved);
+    }
+
+    expect(keeper).toBeDefined();
+    if (keeper === undefined) return;
+    abandonRun();
+    seedProfile({ chartPicks: ["prismatic-key2"], hangar: { deck: [...saved] } });
+    startContractRun(keeper.id);
+    expect(deckPoints(runDeck())).toBeLessThanOrEqual(hangarBudget(1, -2));
+    expect(useMetaStore.getState().hangar.deck).toEqual(runDeck());
   });
 });
 

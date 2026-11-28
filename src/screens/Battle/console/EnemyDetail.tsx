@@ -1,11 +1,14 @@
 import { useCallback, useSyncExternalStore, type MouseEvent } from 'react';
 import { useTranslation } from 'react-i18next';
+import { riseStyle } from '@/app/motion';
 import { swallowNextClick, useEscapeKey } from '@/components/dismiss';
 import { echoReadsIntents } from '@/data/echo';
 import { ENEMY_BY_ID } from '@/data/enemies';
 import { STATUS_KEYS } from '@/game/battle/statuses';
 import { schools } from '@/data/schools';
 import { aliveCoreParts, coreLocked, partDefOf } from '@/game/battle/damage';
+import { enemyIntentSteps, stepFigures } from '@/game/battle/intentFigures';
+import { intentHidden } from '@/game/battle/intentVisibility';
 import { mitigationOf } from '@/game/battle/view';
 import { focusEnemy, focusedEnemy, subscribeEnemyFocus } from '@/pixi/battle/enemyFocus';
 import { battleSnapshot, useBattleStore } from '@/stores/battleStore';
@@ -55,9 +58,13 @@ export const EnemyDetail = () => {
   const openUntil = enemy.coreOpenUntilTurn ?? 0;
   const heldOpenByWindow =
     def.shell === true && partsToBreak > 0 && snapshot.turn <= openUntil;
-  const readout = echoReadsIntents(snapshot.echo)
-    ? echoReadoutFor(def, enemy, snapshot.ascension)
-    : null;
+  const hidden = intentHidden(snapshot, enemy.id);
+  const steps = enemyIntentSteps(snapshot, enemy);
+  const figures = hidden ? null : stepFigures(steps, null);
+  const readout =
+    !hidden && echoReadsIntents(snapshot.echo)
+      ? echoReadoutFor(def, enemy, snapshot.ascension)
+      : null;
 
   return (
     <div className={styles.sheet} data-enemy-detail={enemy.id}>
@@ -94,12 +101,14 @@ export const EnemyDetail = () => {
           <span>{t('battle:enemyVulnerable', { n: enemy.statuses.mark })}</span>
         ) : null}
       </div>
-      <div className={styles.sheetIntent}>
-        {intentLabel(t, enemy.nextIntent)}
+      <div className={styles.sheetIntent} data-intent-hidden={hidden}>
+        {hidden ? t('battle:intent.hidden') : intentLabel(t, enemy.nextIntent, figures)}
       </div>
-      <div className={styles.sheetWhy} data-intent-why={enemy.nextIntent.t}>
-        {intentExplain(t, enemy.nextIntent)}
-      </div>
+      {hidden ? null : (
+        <div className={styles.sheetWhy} data-intent-why={enemy.nextIntent.t}>
+          {intentExplain(t, enemy.nextIntent, figures)}
+        </div>
+      )}
       {readout === null ? null : (
         <div className={styles.sheetWhy} data-echo-readout={readout.kind}>
           {`${t('battle:echo.after')} — ${
@@ -120,7 +129,7 @@ export const EnemyDetail = () => {
       <div className={styles.sheetMath} data-enemy-math>
         {mitigation.raw === 0
           ? t('battle:mitigationNone')
-          : t('battle:mitigation', {
+          : t(hidden ? 'battle:mitigationHidden' : 'battle:mitigation', {
               raw: mitigation.raw,
               expected: mitigation.expected,
               shield: mitigation.shield,
@@ -158,6 +167,8 @@ export const EnemyDetail = () => {
         <button
           type="button"
           disabled={sealed}
+          data-rise
+          style={riseStyle(0)}
           className={`${styles.targetRow ?? ''} ${
             targetId === enemy.id ? styles.targetRowOn ?? '' : ''
           } ${sealed ? styles.targetRowSealed ?? '' : ''}`}
@@ -180,13 +191,15 @@ export const EnemyDetail = () => {
             </span>
           ) : null}
         </button>
-        {enemy.subsystems.map((sub) => {
+        {enemy.subsystems.map((sub, index) => {
           const subDef = partDefOf(def, sub);
           return (
             <button
               key={sub.id}
               type="button"
               disabled={sub.hp <= 0}
+              data-rise
+              style={riseStyle(index + 1)}
               className={`${styles.targetRow ?? ''} ${
                 targetId === sub.id ? styles.targetRowOn ?? '' : ''
               }`}
@@ -213,7 +226,7 @@ export const EnemyDetail = () => {
                   className={styles.subAura}
                   data-sub-intent={sub.nextIntent.t}
                 >
-                  {intentExplain(t, sub.nextIntent)}
+                  {intentExplain(t, sub.nextIntent, stepFigures(steps, sub.id))}
                 </span>
               )}
               {subDef?.onDeath === undefined ? null : (

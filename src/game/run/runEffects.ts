@@ -1,18 +1,7 @@
-import { DIE_BY_ID } from "@/data/dice";
-import { computeCensus } from "@/game/battle/resonance";
-import { buildRunSources, emit, RunCtx } from "@/game/effects";
-import type { Hook, HookPayload } from "@/game/effects";
+import type { Hook, HookPayload, RunCtx } from "@/game/effects";
+import { runHookCtx } from "@/game/run/runHook";
 import { useMetaStore } from "@/stores/metaStore";
-import { useRunStore, type RunValues } from "@/stores/runStore";
-import type { School } from "@/types/content";
-
-const deckSchools = (
-  deck: RunValues["deck"],
-): readonly { school: School }[] =>
-  deck.flatMap((die) => {
-    const school = DIE_BY_ID.get(die.defId)?.school;
-    return school === undefined ? [] : [{ school }];
-  });
+import { useRunStore } from "@/stores/runStore";
 
 const commitDeltas = (ctx: RunCtx): void => {
   const { scrap, hull, flags, counters } = ctx.deltas;
@@ -28,25 +17,25 @@ const commitDeltas = (ctx: RunCtx): void => {
 
 export const emitRunHook = (hook: Hook, payload: HookPayload = {}): RunCtx => {
   const s = useRunStore.getState();
-  const loadout = {
-    perks: s.perks,
-    chartPicks: s.chartPicks,
-    modules: s.modules,
-    deckDefIds: s.deck.map((d) => d.defId),
-    engravings: useMetaStore.getState().engravings,
-  };
-  const ctx = new RunCtx({
-    hull: s.hull,
-    hullMax: s.hullMax,
-    tide: s.tide,
-    interference: s.interferenceStacks,
-    flagKeys: Object.keys(s.flags),
-    counters: s.counters,
-    resonance: computeCensus(deckSchools(s.deck)),
-    loadout,
-  });
-  ctx.payload = payload;
-  emit(buildRunSources(loadout), hook, ctx);
+  const ctx = runHookCtx(
+    {
+      shipId: s.shipId,
+      masteryRank: s.masteryRank,
+      hull: s.hull,
+      hullMax: s.hullMax,
+      tide: s.tide,
+      interference: s.interferenceStacks,
+      flags: s.flags,
+      counters: s.counters,
+      deck: s.deck,
+      perks: s.perks,
+      chartPicks: s.chartPicks,
+      modules: s.modules,
+      engravings: useMetaStore.getState().engravings,
+    },
+    hook,
+    payload,
+  );
   commitDeltas(ctx);
   return ctx;
 };

@@ -1,3 +1,4 @@
+import type { HandDie } from "@/game/dice/tier";
 import { create } from "zustand";
 import { CARGO_BY_ID } from "@/data/cargo";
 import { echoVetoHull, type EchoNodeId } from "@/data/echo";
@@ -12,8 +13,20 @@ import {
 } from "@/game/run/axis";
 import { bayPurchasable, moduleSlots } from "@/game/run/bays";
 import { shipCargoHold } from "@/game/run/hold";
+import { withHullMaxDelta } from "@/game/run/hullMax";
+import {
+  consumeBattleModList,
+  type ConsumedBattleMods,
+  type RunBattleMod,
+} from "@/game/run/battleMods";
 import { interferenceStacksForStreak } from "@/game/run/interference";
 import { computeModuleMods, computeRunMods } from "@/game/run/runMods";
+import { mkTopFor } from "@/game/economy/prices";
+import {
+  entranceKey,
+  pickEntrance,
+  type RewardEntrance,
+} from "@/game/run/rewardEntrance";
 import type { ShopState } from "@/game/economy/shop";
 import type { MapGraph, NodeId } from "@/game/map/types";
 import type { WormholeThrow } from "@/game/map/wormhole";
@@ -27,10 +40,8 @@ export type MkLevels = Partial<Record<SlotId, MkLevel>>;
 
 export type RunMode = "campaign" | "drift" | "daily" | "contract";
 
-export interface DieInstance {
+export interface DieInstance extends HandDie {
   uid: string;
-  defId: string;
-  growthBonus?: number;
 }
 
 export type PendingSwap =
@@ -43,19 +54,6 @@ export interface RunCargo {
   nodeId: NodeId;
   sectorIndex: number;
   takenRow: number;
-}
-
-export type BattleModKind = "startCharge" | "enemyPlus";
-
-export interface RunBattleMod {
-  kind: BattleModKind;
-  value: number;
-  battlesLeft: number;
-}
-
-export interface ConsumedBattleMods {
-  startCharge: number;
-  enemyPlus: number;
 }
 
 export interface RunEncounter {
@@ -155,6 +153,7 @@ export interface PendingRewards {
   packageScrap?: number;
   draftNodeId?: NodeId;
   draftFloor?: "common" | "uncommon" | "rare";
+  entrance?: RewardEntrance;
 }
 
 export interface PuzzleRunState {
@@ -185,6 +184,12 @@ export interface RunValues {
   hullMax: number;
   scrap: number;
   shipId: ShipId;
+  masteryRank: number;
+  shipRankXp: number;
+  pendingRankUps: number;
+  pendingShipDraft: string[];
+  shipDraftRerollUsed: boolean;
+  blackBoxSpent: boolean;
   deck: DieInstance[];
   perks: string[];
   modules: string[];
@@ -229,6 +234,7 @@ export interface RunValues {
   pendingDeepScan: boolean;
   pendingRewards: PendingRewards | null;
   lastTally: BattleTally | null;
+  lastEntrance: RewardEntrance | null;
   lastBattleLog: BattleLogEntry[];
   shop: ShopState | null;
   deckSeq: number;
@@ -352,6 +358,12 @@ export const MAX_SHIPYARD_DISCOUNT = 60;
 
 export const createInitialRunValues = (): RunValues => ({
   active: false,
+  masteryRank: 0,
+  shipRankXp: 0,
+  pendingRankUps: 0,
+  pendingShipDraft: [],
+  shipDraftRerollUsed: false,
+  blackBoxSpent: false,
   seed: 0,
   mode: "campaign",
   mutators: [],
@@ -411,6 +423,7 @@ export const createInitialRunValues = (): RunValues => ({
   pendingDeepScan: false,
   pendingRewards: null,
   lastTally: null,
+  lastEntrance: null,
   lastBattleLog: [],
   shop: null,
   deckSeq: 0,
@@ -442,18 +455,6 @@ export const runBayPurchasable = (s: RunValues): boolean =>
     computeRunMods(s.perks, s.chartPicks).moduleSlotDelta,
     s.baysPurchased,
   );
-
-const withHullMaxDelta = (
-  s: Pick<RunValues, "hull" | "hullMax">,
-  delta: number,
-): Pick<RunValues, "hull" | "hullMax"> => {
-  if (delta === 0) return { hull: s.hull, hullMax: s.hullMax };
-  const hullMax = Math.max(1, s.hullMax + delta);
-  return {
-    hullMax,
-    hull: Math.min(hullMax, delta > 0 ? s.hull + delta : s.hull),
-  };
-};
 
 export const useRunStore = create<RunState>()((set, get) => ({
   ...createInitialRunValues(),
@@ -736,19 +737,9 @@ export const useRunStore = create<RunState>()((set, get) => ({
   },
 
   consumeBattleMods: () => {
-    const result: ConsumedBattleMods = { startCharge: 0, enemyPlus: 0 };
-    set((s) => {
-      const next: RunBattleMod[] = [];
-      for (const mod of s.battleMods) {
-        if (mod.battlesLeft <= 0) continue;
-        if (mod.kind === "startCharge") result.startCharge += mod.value;
-        else result.enemyPlus += mod.value;
-        const left = mod.battlesLeft - 1;
-        if (left > 0) next.push({ ...mod, battlesLeft: left });
-      }
-      return { battleMods: next };
-    });
-    return result;
+    const { consumed, left } = consumeBattleModList(get().battleMods);
+    set({ battleMods: left });
+    return consumed;
   },
 
   addBattleEndHeal: (n) => {
@@ -859,6 +850,16 @@ export const useRunStore = create<RunState>()((set, get) => ({
   },
 
   setPendingRewards: (rewards) => {
+    if (rewards !== null && rewards.entrance === undefined) {
+      const s = get();
+      const entrance = pickEntrance(
+        s.seed,
+        entranceKey(s.sectorIndex, rewards.draftNodeId ?? String(s.visited.length)),
+        s.lastEntrance,
+      );
+      set({ pendingRewards: { ...rewards, entrance }, lastEntrance: entrance });
+      return;
+    }
     set({ pendingRewards: rewards });
   },
 
@@ -869,7 +870,8 @@ export const useRunStore = create<RunState>()((set, get) => ({
   bumpMk: (slotId) => {
     set((s) => {
       const current = s.mkLevels[slotId] ?? 1;
-      const next: MkLevel = current >= 3 ? 3 : ((current + 1) as MkLevel);
+      const top = mkTopFor(slotId, s.ascension);
+      const next: MkLevel = current >= top ? current : ((current + 1) as MkLevel);
       return { mkLevels: { ...s.mkLevels, [slotId]: next } };
     });
   },

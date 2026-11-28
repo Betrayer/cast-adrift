@@ -1,12 +1,13 @@
 import { useTranslation } from 'react-i18next';
 import { cx } from '@/app/cx';
 import { useCompactBox } from '@/app/viewportBox';
-import type { SlotProjection } from '@/game/battle/view';
 import { SlotGlyph } from '@/screens/Battle/board/SlotCard';
+import { SlotRoot } from '@/screens/Battle/board/SlotRoot';
 import {
   affinityNote,
   projectionShort,
   projectionTone,
+  projectionToneClass,
   slotSchool,
   type SlotViewProps,
 } from '@/screens/Battle/board/slotText';
@@ -16,11 +17,10 @@ export interface SlotRowProps extends SlotViewProps {
   shrunk: boolean;
 }
 
-const toneClass = (projection: SlotProjection): string => {
-  const tone = projectionTone(projection);
-  if (tone === 'danger') return styles.outDanger ?? '';
-  if (tone === 'bonus') return styles.outBonus ?? '';
-  return styles.outPlain ?? '';
+const TONE_CLASSES = {
+  danger: styles.outDanger,
+  bonus: styles.outBonus,
+  plain: styles.outPlain,
 };
 
 export const SlotRow = ({
@@ -48,8 +48,12 @@ export const SlotRow = ({
       : t('battle:slot.cap', { cap: slot.cap, mk: slot.mk });
 
   return (
-    <button
-      type="button"
+    <SlotRoot
+      preview={preview}
+      label={t(`battle:slot.${slotId}`)}
+      onTap={() => {
+        onTap(slotId);
+      }}
       {...(preview ? {} : { 'data-slot': slotId })}
       {...(preview || !goal ? {} : { 'data-goal': '1' })}
       data-school={school}
@@ -60,12 +64,6 @@ export const SlotRow = ({
         occupiedBy !== undefined && styles.rowOccupied,
         blocked && styles.rowBlocked,
       )}
-      aria-label={t(`battle:slot.${slotId}`)}
-      aria-hidden={preview}
-      tabIndex={preview ? -1 : undefined}
-      onClick={() => {
-        if (!preview) onTap(slotId);
-      }}
     >
       <span className={styles.chip}>
         <span className={styles.chipOrder} data-order={order}>
@@ -86,7 +84,9 @@ export const SlotRow = ({
       <span
         className={cx(
           styles.out,
-          projection === undefined ? styles.outIdle : toneClass(projection),
+          projection === undefined
+            ? styles.outIdle
+            : projectionToneClass(projection, TONE_CLASSES),
         )}
         data-proj={preview ? undefined : slotId}
         data-tone={
@@ -104,6 +104,6 @@ export const SlotRow = ({
       {blocked ? (
         <span className={styles.blocked}>{t('battle:jam')}</span>
       ) : null}
-    </button>
+    </SlotRoot>
   );
 };

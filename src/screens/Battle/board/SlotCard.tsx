@@ -1,16 +1,17 @@
 import { useTranslation } from 'react-i18next';
 import { cx } from '@/app/cx';
 import { schoolGlyphPath } from '@/data/glyphs';
-import type { SlotProjection } from '@/game/battle/view';
 import {
   affinityNote,
   projectionText,
   projectionTone,
+  projectionToneClass,
   slotSchool,
   type SlotViewProps,
 } from '@/screens/Battle/board/slotText';
 import type { School } from '@/types/content';
 import styles from './Board.module.css';
+import { SlotRoot } from './SlotRoot';
 
 export interface SlotCardProps extends SlotViewProps {
   shrunk: boolean;
@@ -37,11 +38,10 @@ export const SlotGlyph = ({ school }: { school: School }) => {
   );
 };
 
-const toneClass = (projection: SlotProjection): string => {
-  const tone = projectionTone(projection);
-  if (tone === 'danger') return styles.projDanger ?? '';
-  if (tone === 'bonus') return styles.projBonus ?? '';
-  return styles.projPlain ?? '';
+const TONE_CLASSES = {
+  danger: styles.projDanger,
+  bonus: styles.projBonus,
+  plain: styles.projPlain,
 };
 
 export const SlotCard = ({
@@ -67,8 +67,12 @@ export const SlotCard = ({
   const note = affinityNote(t, slotId, slot, inherits);
 
   return (
-    <button
-      type="button"
+    <SlotRoot
+      preview={preview}
+      label={t(`battle:slot.${slotId}`)}
+      onTap={() => {
+        onTap(slotId);
+      }}
       {...(preview ? {} : { 'data-slot': slotId })}
       {...(preview || !goal ? {} : { 'data-goal': '1' })}
       {...(formula ? { 'data-formula': '1' } : {})}
@@ -80,12 +84,6 @@ export const SlotCard = ({
         occupiedBy !== undefined && styles.cardOccupied,
         blocked && styles.cardBlocked,
       )}
-      aria-label={t(`battle:slot.${slotId}`)}
-      aria-hidden={preview}
-      tabIndex={preview ? -1 : undefined}
-      onClick={() => {
-        if (!preview) onTap(slotId);
-      }}
     >
       <span className={styles.order} data-order={order}>
         {order}
@@ -111,7 +109,7 @@ export const SlotCard = ({
       {projection === undefined ? null : (
         <span
           key={projectionText(t, slotId, projection)}
-          className={cx(styles.proj, toneClass(projection))}
+          className={cx(styles.proj, projectionToneClass(projection, TONE_CLASSES))}
           data-proj={preview ? undefined : slotId}
           data-tone={preview ? undefined : projectionTone(projection)}
         >
@@ -134,6 +132,6 @@ export const SlotCard = ({
           ))}
         </span>
       ) : null}
-    </button>
+    </SlotRoot>
   );
 };

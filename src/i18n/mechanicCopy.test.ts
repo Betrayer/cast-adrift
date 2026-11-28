@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { CONTRACT_BY_ID } from "@/data/contracts";
 import { ALL_ENEMIES } from "@/data/enemies";
 import { intentsOfStep } from "@/types/content";
 import deContent from "@/i18n/de/content.json";
@@ -271,6 +272,74 @@ describe("the drift summary block", () => {
       expect(typeof line === "string" ? line : "", `${locale} drift.best`).not.toMatch(
         /\bshort\b/iu,
       );
+    }
+  });
+});
+
+const ROSTER_PASS_SIGNATURES = [
+  "riftWidow",
+  "nullEcho",
+  "stormChanter",
+  "coreFragment",
+  "riftBrute",
+  "foldVeil",
+  "lastWord",
+  "fixedPoint",
+  "reliquary",
+  "convoyShell",
+  "slowStrider",
+] as const;
+
+const defFigures = (id: string): ReadonlySet<string> => {
+  const def = ALL_ENEMIES.find((enemy) => enemy.id === id);
+  if (def === undefined) return new Set();
+  const carried = JSON.stringify([def.pattern, def.onDeath ?? null, def.phases ?? null]);
+  return new Set([...carried.matchAll(/\d+/gu)].map((match) => match[0]));
+};
+
+describe("signatures the H13 roster pass touched quote only their def's figures", () => {
+  for (const id of ROSTER_PASS_SIGNATURES) {
+    it(`keeps signature.${id} to the numbers its def carries, in every language`, () => {
+      const carried = defFigures(id);
+      expect(carried.size, id).toBeGreaterThan(0);
+      for (const locale of COPY_LOCALES) {
+        const line = stringAt(CONTENT[locale], `signature.${id}`);
+        expect(line, `${locale} signature.${id}`).not.toBe("");
+        for (const figure of numbersIn(line)) {
+          expect(carried.has(figure), `${locale} signature.${id}: ${figure} in "${line}"`).toBe(true);
+        }
+      }
+    });
+  }
+});
+
+const ELITE_COUNT_WORDS: Record<CopyLocale, Readonly<Record<number, string>>> = {
+  en: { 2: "Two", 3: "Three" },
+  ru: { 2: "Две", 3: "Три" },
+  uk: { 2: "Дві", 3: "Три" },
+  de: { 2: "Zwei", 3: "Drei" },
+  es: { 2: "Dos", 3: "Tres" },
+  fr: { 2: "Deux", 3: "Trois" },
+  pl: { 2: "Dwie", 3: "Trzy" },
+};
+
+const hasWord = (text: string, word: string): boolean =>
+  new RegExp(`(^|[^\\p{L}])${word}([^\\p{L}]|$)`, "u").test(text);
+
+describe("the Gauntlet's copy counts the elites its goal asks for", () => {
+  it("names the goal's count and no other, in every language", () => {
+    const counts = (CONTRACT_BY_ID.get("gauntlet")?.goals ?? []).flatMap((goal) =>
+      goal.g === "elitesAtLeast" ? [goal.n] : [],
+    );
+    expect(counts).toHaveLength(1);
+    const asked = counts[0] ?? 0;
+    for (const locale of COPY_LOCALES) {
+      const desc = stringAt(CONTENT[locale], "contracts.gauntlet.desc");
+      const words = ELITE_COUNT_WORDS[locale];
+      expect(words[asked], `${locale} has a word for ${String(asked)}`).toBeDefined();
+      for (const [count, word] of Object.entries(words)) {
+        expect(hasWord(desc, word), `${locale} "${desc}" names ${word}`).toBe(Number(count) === asked);
+      }
     }
   });
 });

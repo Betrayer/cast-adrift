@@ -64,6 +64,8 @@ export const SECTOR3_ENEMIES: readonly EnemyDef[] = [
       { k: "trait", is: "conditional" },
     ],
     pattern: [
+      { t: "twistDie" },
+      { t: "attack", n: 4 },
       {
         when: { c: "playerHullPctLt", n: 50 },
         then: { t: "mirrorHalf" },
@@ -130,12 +132,55 @@ export const SECTOR3_ENEMIES: readonly EnemyDef[] = [
     claims: [
       { k: "onDeath", t: "curseDie" },
       { k: "intent", t: "summon" },
+      { k: "trait", is: "conditional" },
     ],
     onDeath: { t: "curseDie", n: 3 },
     pattern: [
-      { t: "summon", id: "riftWasp" },
       { t: "multi", n: 4, k: 3 },
+      {
+        when: { c: "alliesAtLeast", n: 3 },
+        then: { t: "attack", n: 6 },
+        else: { t: "summon", id: "riftWasp" },
+      },
       { t: "shield", n: 5 },
+    ],
+  }),
+  enemy({
+    id: "riftBrute",
+    hp: 26,
+    role: "bruiser",
+    claims: [
+      { k: "intent", t: "curseDie" },
+      { k: "trait", is: "conditional" },
+    ],
+    pattern: [
+      { t: "attack", n: 8 },
+      {
+        when: { c: "alliesAtLeast", n: 2 },
+        then: { t: "curseDie", n: 3 },
+        else: { t: "attack", n: 6 },
+      },
+      { t: "multi", n: 4, k: 3 },
+    ],
+  }),
+  enemy({
+    id: "foldVeil",
+    hp: 20,
+    role: "support",
+    guarded: true,
+    claims: [
+      { k: "trait", is: "guarded" },
+      { k: "trait", is: "conditional" },
+      { k: "intent", t: "lockDie" },
+      { k: "intent", t: "multi" },
+    ],
+    pattern: [
+      { t: "multi", n: 5, k: 3 },
+      {
+        when: { c: "alliesAtLeast", n: 2 },
+        then: { t: "lockDie", target: "highest" },
+        else: { t: "attack", n: 8 },
+      },
     ],
   }),
 ];
