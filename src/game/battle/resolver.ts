@@ -75,7 +75,6 @@ export {
 } from "@/game/battle/evasion";
 export {
   applyChargeAuras,
-  chargeAuraActive,
   enemyAuraAttack,
   incomingHits,
   intentHits,

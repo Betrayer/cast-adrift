@@ -58,6 +58,7 @@ import {
   runSlotTierDelta,
   type RunInitSource,
 } from "@/game/run/battleInit";
+import { setupForRun } from "@/game/run/modes";
 import { createStreams } from "@/services/rng";
 import type { RunValues } from "@/stores/runStore";
 import type {
@@ -205,6 +206,7 @@ export interface SlotSheetModel {
   modes: readonly SlotSheetMode[];
   sources: readonly SlotSource[];
   nextMk: SlotSheetNextMk | null;
+  chartDisabled: boolean;
   chartAdvice: readonly ChartAdvice[];
 }
 
@@ -594,6 +596,7 @@ export const slotSheetModel = (
   const baseCap = slotCapForMk(slotId, mk);
   const cap = capAt(run, slotId, mk);
   const disabled = runDisabledSlots(run).includes(slotId);
+  const chartDisabled = setupForRun(run).chartDisabled === true;
   const affinity = slotAffinity(slotId, { mk });
   const affinitySchool =
     affinity === null ? null : (affinitySchoolForSlot(slotId) ?? null);
@@ -655,6 +658,8 @@ export const slotSheetModel = (
     modes: disabled ? [] : slotSheetModes(slotId, mk, run.modules),
     sources,
     nextMk: disabled ? null : nextMkRow(run, slotId, mk, sources),
-    chartAdvice: disabled ? [] : chartAdviceFor(slotId, run.chartPicks),
+    chartDisabled,
+    chartAdvice:
+      disabled || chartDisabled ? [] : chartAdviceFor(slotId, run.chartPicks),
   };
 };

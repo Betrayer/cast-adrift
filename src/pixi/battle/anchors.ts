@@ -2,6 +2,12 @@ import type { DropTarget } from "@/pixi/battle/dropTarget";
 import type { HaloRead } from "@/pixi/battle/legendaryHalo";
 import type { SlotId } from "@/types/battle";
 
+export interface IntentGlyphRead {
+  id: string;
+  text: string;
+  visible: boolean;
+}
+
 export interface AnchorRect {
   x: number;
   y: number;
@@ -48,6 +54,7 @@ let reserveWells: AnchorRect[] = [];
 let battle: BattleAnchors | null = null;
 let dieHitTest: ((clientX: number, clientY: number) => string | null) | null = null;
 let haloRead: (() => readonly HaloRead[]) | null = null;
+let intentGlyphRead: (() => readonly IntentGlyphRead[]) | null = null;
 let scheduled = false;
 
 const sameRect = (a: AnchorRect | undefined, b: AnchorRect): boolean =>
@@ -169,5 +176,14 @@ export const publishHaloRead = (read: (() => readonly HaloRead[]) | null): void 
 };
 
 export const readHalos = (): readonly HaloRead[] => (haloRead === null ? [] : haloRead());
+
+export const publishIntentGlyphRead = (
+  read: (() => readonly IntentGlyphRead[]) | null,
+): void => {
+  intentGlyphRead = read;
+};
+
+export const readIntentGlyphs = (): readonly IntentGlyphRead[] =>
+  intentGlyphRead === null ? [] : intentGlyphRead();
 
 export const battleAnchors = (): BattleAnchors | null => battle;

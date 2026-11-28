@@ -304,6 +304,8 @@
     "slotMirror": "Slot Mirror",
     "paradoxHusk": "Paradox Husk",
     "riftWidow": "La veuve de Rift",
+    "riftBrute": "Brute de la Faille",
+    "foldVeil": "Voile plissé",
     "antiphonChoir": "Chœur Antiphon",
     "censerDrone": "Drone encensoir",
     "litanyWarden": "Surveillant de litanie",
@@ -312,6 +314,8 @@
     "retrocausalMote": "Particule rétrocausale",
     "stormChanter": "Chanteur de la tempête",
     "causalWard": "Service des maladies infectieuses",
+    "lastWord": "Le Dernier Mot",
+    "fixedPoint": "Point fixe",
     "slagGolem": "Golem de scories",
     "tollmaster": "Péagiste",
     "brineSiphon": "Siphon à saumure",
@@ -6231,7 +6235,7 @@
   "contracts": {
     "bareHull": {
       "name": "Coque à nu",
-      "desc": "Le Wanderer au moment où il quittait le chantier — pas d'équipage, pas de carte, rien d'autre que le tangage."
+      "desc": "Le Vagabond tel qu'il a quitté le chantier. Ni atouts ni Carte stellaire, rien que le lancer."
     },
     "redHeat": {
       "name": "Chaleur rouge",
@@ -6255,7 +6259,7 @@
     },
     "singleCast": {
       "name": "Moulage en une seule pièce",
-      "desc": "Pas de relances, pas de tableau. Un lancer, un plan, le Rim."
+      "desc": "Pas de relances, pas de Carte stellaire. Un lancer, un plan, le Rim."
     },
     "storm": {
       "name": "Tempête",
@@ -6307,7 +6311,7 @@
     },
     "gauntlet": {
       "name": "Le Gauntlet",
-      "desc": "Ni atouts ni carte, et le Pacte d'Obsidienne boulonné dessus. Trois élites et un quart de la coque."
+      "desc": "Ni atouts ni carte, et le Pacte d'Obsidienne boulonné dessus. Deux élites et un quart de la coque."
     },
     "deepVacuum": {
       "name": "Vide profond",
@@ -7238,6 +7242,8 @@
     "slotMirror": "Il déchiffre les données du pont comme un artilleur déchiffre une carte de tir.",
     "paradoxHusk": "Ce qui se trouvait à l'intérieur a fini de se produire. L'enveloppe continue d'exécuter la commande.",
     "riftWidow": "Il ne se bat jamais seul, et il ne meurt jamais vraiment seul non plus.",
+    "riftBrute": "Seule, ce n'est qu'un marteau. Entourée d'une meute, elle se met à frapper tes dés.",
+    "foldVeil": "Il ne s'expose jamais tant qu'un autre peut encaisser le tir, et il consacre ce temps à tes dés.",
     "antiphonChoir": "Deux voix qui en appellent une troisième. Le réseau ne s'affaiblit pas, il se développe.",
     "censerDrone": "Elle s'ouvre en grand, et la fumée qu'elle laisse derrière elle vous empêche d'accéder aux portes dont vous aviez besoin.",
     "litanyWarden": "Une porte d'hymne. Les petits coups sont des prières qu'elle a déjà entendues.",
@@ -7246,6 +7252,8 @@
     "retrocausalMote": "Il arrive déjà mort et passe tout le combat à rattraper son retard.",
     "stormChanter": "Elle attend que tu sois blessé, car une tempête ne mérite d’être signalée que lorsqu’elle s’abat.",
     "causalWard": "Cela n'empêche pas le tir. Cela détermine quels tirs allaient compter.",
+    "lastWord": "Il a toujours le dernier mot. Tout le reste sur le terrain n'est là que pour s'en assurer.",
+    "fixedPoint": "Un point par lequel la ligne temporelle doit passer. Il reste immobile et te laisse arriver.",
     "slagGolem": "C'est coulé, pas construit. Il n'y a aucun endroit sur cette structure qui mérite d'être frappé de plein fouet.",
     "tollmaster": "Il ne lit pas vos dés. Il lit votre hésitation, et il vous fait payer pour ça.",
     "brineSiphon": "Une plate-forme de récupération réaménagée pour « boire » la seule ressource que personne ne protège.",
@@ -7387,7 +7395,7 @@
     "hookTug": "Description de votre réacteur : à partir d'un niveau de charge de 5, il consomme 4 points de charge au lieu d'attaquer.",
     "slagHauler": "Il fait 8 sans revêtement, et 9 une fois revêtu.",
     "scrapKite": "Il se répand sur un bouclier, plonge pour infliger 7 points de dégâts à la coque nue, et, en mourant, emporte 6 points de ferraille avec lui.",
-    "convoyShell": "Il est intouchable tant qu'un escorteur est encore en vol — et dès qu'il se retrouve seul, il cesse de se protéger et inflige 9 points de dégâts.",
+    "convoyShell": "Il est intouchable tant qu'un escorteur sans la même protection est encore en vol. Il commence par un coup de 9 et frappe pour 7 un tour sur deux ; les autres tours, il dresse un mur de 6 devant la meute tant qu'il a de la compagnie, et frappe pour 9 dès qu'il se retrouve seul.",
     "tollBarge": "Fixe un coût à chaque cycle : 5 débris ou 8 points de dégâts.",
     "ripperTug": "À partir du tour 4, il cesse d'attaquer et ajoute définitivement 2 à chaque coup qu'il porte.",
     "mineTender": "Il pose des mines, et ses débris blindent tout ce qui est encore en vie pendant 6.",
@@ -7395,23 +7403,25 @@
     "echoShade": "Renvoie la moitié de la valeur de la main que vous avez distribuée au tour précédent.",
     "unstableCore": "Élimine-le poliment — ça dure 6.",
     "foldWorm": "À chaque cycle, il modifie le résultat d'un dé pour retenir le plus mauvais des deux lancers.",
-    "nullEcho": "En dessous de la demi-coque, cela reproduit votre dernier tour ; au-dessus, cela ne fait que lancer un dé.",
+    "nullEcho": "Fait tourner un dé et frappe pour 4, puis jauge ta coque : sous la moitié, il reproduit ton dernier tour ; au-dessus, il fait tourner un autre dé ; ensuite, il frappe de nouveau pour 4.",
     "riftAnchor": "Il occupe un emplacement d'un niveau inférieur pendant toute sa durée de vie.",
     "capWraith": "Une malédiction infligée à un dé de plateau entraîne une pénalité de −3 pendant deux tours.",
     "slotMirror": "Des prises à la hauteur de votre banc de poissons le plus dense — alimenté par un mono-deck.",
     "paradoxHusk": "Il inverse vos extrêmes, puis prend d'assaut le plateau dès le 3e tour.",
-    "riftWidow": "À chaque cycle, une guêpe apparaît, et sa mort inflige un malus de −3 à ton meilleur dé.",
+    "riftWidow": "Frappe tant que la ligne est complète et appelle une guêpe sur une place libre ; sa propre mort inflige un malus de −3 à ton meilleur dé.",
+    "riftBrute": "Frappe pour 8, inflige une malédiction de −3 à un dé de plateau tant qu'un allié est encore en vol (seule, elle frappe pour 6), puis tire une salve de 4×3.",
+    "foldVeil": "Intouchable tant qu'un allié sans la même protection est encore en vol : il commence par une salve de 5×3, puis verrouille ton meilleur dé, et dès qu'il est seul, il tire pour 8 au lieu de verrouiller.",
     "choirAcolyte": "Soigne l'ensemble du chœur de 4 points de vie : il faut soit le tuer en premier, soit ne rien tuer du tout.",
     "hymnTurret": "Il faut trouver le juste équilibre entre se recharger soi-même et bloquer la batterie pendant 4.",
     "zealotRam": "Il percute pour 10 et perd 2 points de sa coque ; s'il a moins de la moitié de sa coque, il percute pour 12 et perd 3 points.",
     "hymnCantor": "S'il a un allié en vie, il charge ; s'il est seul, il se contente de frapper, infligeant 8 points de dégâts.",
     "pyreDeacon": "Soigne le chœur de 5 points de vie, et ses points de vie perdus sont répartis entre tous les membres encore en vie.",
-    "reliquary": "Il est intouchable tant qu'une seule autre voix continue de résonner, et il soigne les membres du chœur de 5 points à chaque cycle.",
+    "reliquary": "Il est intouchable tant qu'une seule voix sans la même protection résonne encore à ses côtés, et il soigne les membres du chœur de 5 points à chaque cycle.",
     "antiphonChoir": "Invoque un nouvel acolyte tous les trois tours : la toile repousse.",
     "censerDrone": "Ferme deux emplacements à la fois, une fois par cycle.",
     "litanyWarden": "Une barrière à 6 au-dessus d'un talon : rien de petit ne peut la franchir, et ce qui parvient à la franchir la détruit.",
     "martyrThurible": "Pas cher, rapide, et sa mort confère une armure au chœur pour 8.",
-    "coreFragment": "Il est à l'abri tant qu'il y a d'autres créatures en vol, et dès qu'il se retrouve seul, il inflige 10 points de dégâts au lieu de se protéger.",
+    "coreFragment": "Il est à l'abri tant qu'un allié sans la même protection est encore en vol, et dès qu'il se retrouve seul, il inflige 10 points de dégâts au lieu de se protéger.",
     "probabilityKnot": "Une pièce de monnaie lestée, entre le fait de changer de camp et celui de prendre d'assaut le plateau.",
     "nullDrone": "Économique et constant : une fente fermée à chaque cycle.",
     "causalityLoop": "Commence par intervertir tes valeurs maximales et minimales, puis lance 6×3 dans le chaos.",
@@ -7419,8 +7429,10 @@
     "quietEngine": "Le plateau est secoué une fois par cycle : les deux dés avancent d'un point.",
     "echoOfTheHeart": "Le corps est intouchable tant que sa valve est en vie, et la valve regagne 6 points à chaque tour.",
     "retrocausalMote": "Le but, c'est de mourir tôt : tout ce qui est encore en vie se fait attaquer.",
-    "stormChanter": "En dessous de 40 % de vie, il prend d'assaut le plateau ; au-delà, il bloque le pack pendant 5.",
+    "stormChanter": "Dresse un mur de 5 devant la meute et tire une salve de 5×3, puis jauge ta coque : sous 40 %, il déchaîne une tempête sur ton plateau ; au-dessus, il dresse de nouveau un mur de 5 devant la meute ; ensuite, il tire une salve de 5×3.",
     "causalWard": "Une porte à 6, puis elle absorbe 6 points du bouclier que tu as dressé contre elle.",
+    "lastWord": "Intouchable tant qu'un allié sans la même protection est encore en vol. Il commence par une salve de 4×3, puis vérifie ton bouclier : s'il tient, il ferme deux de tes emplacements, sinon il tire une nouvelle salve de 4×3 ; enfin, il dresse un mur de 6 devant la meute.",
+    "fixedPoint": "Frappe pour 7, puis jauge ta coque : sous la moitié, il frappe pour 12 ; au-dessus, il se blinde de 8.",
     "mine": "Un seul point de dégâts, et tu te retrouves déjà là où tu allais.",
     "sparkMote": "Deux points de dégâts et aucune autre remarque.",
     "breachDrone": "Il fait 5 victimes et en fait 4 autres en sortant.",
@@ -7464,7 +7476,7 @@
     "mirrorHeart": "La coque frappe tous les trois tours selon la taille de votre école la plus profonde, et le panneau la blinde de 8. Le cœur ne prend rien tant que deux de ses trois pièces tiennent.",
     "retroEcho": "Réponse : les dégâts que vous avez infligés au tour précédent, dans la limite de 14.",
     "foldWraith": "Annule l'ordre de résolution pendant un tour — parfois deux fois de suite.",
-    "slowStrider": "Il ne peut pas être touché tant qu'un allié est en vie, et son bouclier est verrouillé à partir du tour 4.",
+    "slowStrider": "Il ne peut pas être touché tant qu'un allié sans la même protection est en vie, et après le tour 4, son bouclier devient une porte.",
     "oddsEater": "Il récupère votre dé le plus élevé qui n'a pas été placé et utilise sa valeur comme bouclier.",
     "causalSplinter": "Il jette un sort sur l'un de vos dés lorsqu'il meurt, et parfois même avant.",
     "preEcho": "Commence par déclencher une tempête, puis soigne la meute si celle-ci en a encore une.",

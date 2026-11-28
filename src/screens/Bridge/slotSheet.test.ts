@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
+import { CONTRACTS } from "@/data/contracts";
 import { MODULE_FIRE_MODE } from "@/data/fireModes";
 import { PLAYABLE_SHIPS, SHIP_BY_ID, type ShipId } from "@/data/ships";
 import { AFFINITY, type MkLevel } from "@/data/slots";
@@ -488,6 +489,32 @@ describe("the sheet never promises what the fight will not do", () => {
     expect(model.modes).toEqual([]);
     expect(model.nextMk).toBeNull();
     expect(model.chartAdvice).toEqual([]);
+  });
+
+  it("offers no Star Chart node in a run whose contract takes the chart away", () => {
+    const open = sheet(runFor("wanderer", { ...EQUIPPED, chartPicks: [] }), "weaponA");
+    expect(open.chartDisabled).toBe(false);
+    expect(open.chartAdvice.length).toBeGreaterThan(0);
+    const chartless = CONTRACTS.filter((contract) => contract.setup.chartDisabled === true);
+    expect(chartless.length).toBeGreaterThan(0);
+    for (const contract of chartless) {
+      const model = sheet(
+        runFor("wanderer", { ...EQUIPPED, chartPicks: [], contractId: contract.id }),
+        "weaponA",
+      );
+      expect(model.chartDisabled, contract.id).toBe(true);
+      expect(model.chartAdvice, contract.id).toEqual([]);
+      expect(model.disabled, contract.id).toBe(false);
+    }
+    const keeper = CONTRACTS.find((contract) => contract.setup.chartDisabled !== true);
+    expect(keeper).toBeDefined();
+    if (keeper === undefined) return;
+    const kept = sheet(
+      runFor("wanderer", { ...EQUIPPED, chartPicks: [], contractId: keeper.id }),
+      "weaponA",
+    );
+    expect(kept.chartDisabled, keeper.id).toBe(false);
+    expect(kept.chartAdvice.length, keeper.id).toBeGreaterThan(0);
   });
 
   it("quotes the mark cap the build actually reaches", () => {

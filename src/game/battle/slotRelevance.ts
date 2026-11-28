@@ -439,7 +439,6 @@ export const sourcesForSlot = (
 
 export interface ChartAdvice {
   id: string;
-  name: LocKey | null;
   allocatable: boolean;
   depth: number;
   reasons: readonly RelevanceReason[];
@@ -452,7 +451,6 @@ export const chartAdviceFor = (
   CHART_NODES.filter((node) => !picks.includes(node.id))
     .map((node) => ({
       id: node.id,
-      name: node.name ?? null,
       allocatable: isAllocatable(node.id, picks),
       depth: node.depth,
       reasons: contentReasons(node, slotId),

@@ -27,8 +27,8 @@ import {
 import { DIE_BY_ID, rollBaseValue } from "@/data/dice";
 import { passiveActionOf, shipProfile } from "@/game/battle/passives";
 import { appendLog, logEntriesFrom } from "@/game/battle/log";
-import { resonanceAtLeast } from "@/game/battle/resonance";
-import { REAL_SCHOOL_ORDER } from "@/data/schools";
+import { completedSetCount, resonanceAtLeast } from "@/game/battle/resonance";
+import { rerollAllowance } from "@/game/battle/turn";
 import { aimedEnemy } from "@/game/battle/target";
 import {
   advanceTurn,
@@ -218,11 +218,7 @@ export const useBattleStore = create<BattleState>()((set, get) => ({
     const singleCast =
       runHasTrait(perks, chartPicks, "singleCast", modules) ||
       forcedTraits.includes("singleCast");
-    const setCharge =
-      mods.setCompleteCharge *
-      REAL_SCHOOL_ORDER.filter((school) =>
-        resonanceAtLeast(snapshot.resonance, school, 4),
-      ).length;
+    const setCharge = mods.setCompleteCharge * completedSetCount(snapshot.resonance);
     const introEnemy = snapshot.enemies.find((e) => {
       const def = ENEMY_BY_ID.get(e.defId);
       return def?.boss === true || def?.miniboss === true;
@@ -265,11 +261,11 @@ export const useBattleStore = create<BattleState>()((set, get) => ({
       officers: [...officers],
       engravings: encounter.engravings ?? {},
       forcedTraits: [...forcedTraits],
-      rerollsLeft: singleCast
-        ? 0
-        : 1 +
-          Math.max(0, mods.extraRerolls) +
-          (snapshot.grants?.rerollUses ?? 0),
+      rerollsLeft: rerollAllowance(
+        mods.extraRerolls,
+        snapshot.grants?.rerollUses ?? 0,
+        singleCast,
+      ),
       rerollSize: rerollBase,
       rerollBase,
       reserveCap: grants.reserveCap + mods.reserveDelta,
@@ -965,11 +961,8 @@ export const useBattleStore = create<BattleState>()((set, get) => ({
       const delta = value - (run.counters[key] ?? 0);
       if (delta !== 0) run.bumpCounter(key, delta);
     }
-    const canReroll =
-      finalPhase === "placement" &&
-      !sourceTrait(s, "singleCast") &&
-      !s.forcedTraits.includes("singleCast");
-    const extra = Math.max(0, sourceMods(s).extraRerolls);
+    const singleCast =
+      sourceTrait(s, "singleCast") || s.forcedTraits.includes("singleCast");
     const steps = s.checkSteps;
     const advanced =
       steps === null || finalPhase !== "placement"
@@ -980,7 +973,14 @@ export const useBattleStore = create<BattleState>()((set, get) => ({
       ...fromSnapshot(final),
       phase: finalPhase,
       resolution: null,
-      rerollsLeft: canReroll ? 1 + extra + (final.grants?.rerollUses ?? 0) : 0,
+      rerollsLeft:
+        finalPhase === "placement"
+          ? rerollAllowance(
+              sourceMods(s).extraRerolls,
+              final.grants?.rerollUses ?? 0,
+              singleCast,
+            )
+          : 0,
       rerollSize: s.rerollBase,
       checkSteps: checkDone ? null : steps,
       checkIndex: checkDone ? 0 : advanced,

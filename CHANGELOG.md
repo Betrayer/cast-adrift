@@ -4,7 +4,7 @@ One entry per released version, newest first. The development record before 2.3.
 
 ## 2.3.0
 
-Revision 6, «Горизонт»: twelve phases between 2.2.0 and this release.
+Revision 6, «Горизонт»: fourteen phases between 2.2.0 and this release.
 
 ### Play
 
@@ -20,6 +20,8 @@ Revision 6, «Горизонт»: twelve phases between 2.2.0 and this release.
 - **Echo's voice.** An optional setting lets the ship computer speak Echo's lines through the device's own speech voices. It is off by default and silent where the device has no voice for the game's language.
 - **Sharing.** The run summary draws a recap card (the ship, the route, the result) to share or save.
 - **Vibration.** Inside Telegram, haptics have their own switch and now also mark tap placement, the reserve, the rank draft and chart allocation.
+- **Acts 3 and 5 get teeth.** Four new enemies, two per act: a curse-throwing brute and a guarded veil that volleys from behind its escort in act 3, a guarded voice that walls, jams and volleys and a fixed point that plates itself while your hull holds and swings hard once it is under half in act 5. The Rift Widow strikes while the line is full and calls its wasp into a free seat. The act curve is fitted again around them, so the middle acts ask more of a built ship, and the Forge carries 40 hull.
+- **Beacons pay out.** Every story beacon now ends in a perk draft, one card of three, as elites and mini-bosses do; a beacon whose choice starts a fight offers it after the fight.
 
 ### Fixes and tooling
 
@@ -28,6 +30,15 @@ Revision 6, «Горизонт»: twelve phases between 2.2.0 and this release.
 - A fight in progress when the game updates to 2.3.0 starts again from its first turn; the run itself continues.
 - A second ship rank reached together with the first now vibrates when its draft opens, and a system raised to Mk3 by the Targeting array counts toward «Refit».
 - The landing's ship parade draws the Wanderer and the Hound in their in-game colours.
+- A guarded enemy no longer hides behind another guarded one: once nothing unguarded stands beside them, both can be hit (a daily with the doubled-enemy modifier could leave two shells no weapon could reach).
+- A ship that crosses the landing from right to left no longer shows its name mirrored.
+- A mini-boss no longer offers a perk draft under a contract that disables perks; its package stays.
+- The Bare Hull contract leaves the star chart and the ship's mastery behind, as its description always said.
+- A contract that leaves the star chart behind no longer counts the chart's hangar nodes toward its starting deck, and no longer cuts the deck saved in the hangar.
+- The Bare Hull contract reads in the game's own terms in German, Spanish, French and Polish, Single Cast no longer promises «no table» in German and French, and The Gauntlet asks for the two elites its goal counts.
+- The Bridge no longer suggests star chart nodes in a run whose contract leaves the chart behind.
+- The Bridge names star chart nodes the way the chart does, not by their internal id.
+- An enemy's intent prints the hit it will land: the act's multiplier, the tide, a charge (an ally's aura included), a jam and the first-hit cut of the Armour plates are counted on the board and on the enemy card alike, so both agree with the forecast under the board. An echo's cap and, on the card, a mirror's cap and a bargain's hit read the same way.
 - An event that adds an enemy to the next fight keeps its word on a full board: the extra enemy waits and joins when a seat frees, and the fight is not won before it falls.
 - An enemy that joins a fight after a death takes the fallen body's place, so the board no longer crowds and the others stay put.
 - Every event option that requires scrap prints the amount on its card.

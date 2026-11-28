@@ -505,7 +505,7 @@ for (const kind of INTENT_KINDS) {
 }
 
 const ROSTER_TARGET: Readonly<Record<string, number>> = {
-  base: 63,
+  base: 67,
   elite: 14,
   miniboss: 14,
   boss: 12,
@@ -521,7 +521,7 @@ for (const [tier, want] of Object.entries(ROSTER_TARGET)) {
     errors.push(`enemies: ${tier} roster holds ${String(got)}, target ${String(want)}`);
 }
 
-const BESPOKE_PER_SECTOR: readonly number[] = [10, 10, 10, 10, 10, 8];
+const BESPOKE_PER_SECTOR: readonly number[] = [10, 10, 12, 10, 12, 8];
 const POOL_BESPOKE_FLOOR = 8;
 SECTOR_ROSTERS.forEach((roster, index) => {
   const sector = index + 1;
@@ -1478,7 +1478,7 @@ const GATED_FRAGMENT_TARGET = 15;
 const KEEPER_TOTAL = 92;
 const KEEPER_REACTIVE_TARGET = 30;
 const DICE_TOTAL = 94;
-const DOSSIER_TOTAL = 103;
+const DOSSIER_TOTAL = 107;
 
 checkUniqueIds("modules", ALL_MODULES.map((m) => m.id));
 checkUniqueIds("engravings", ENGRAVINGS.map((e) => e.id));

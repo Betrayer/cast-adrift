@@ -300,7 +300,7 @@
     "mirrorSchool": "Trifft für die Größe deiner größten Schule, höchstens {{cap}}.",
     "drainCharge": "Zieht {{n}} Ladung ab; hattest du so viel, lädt er sich stattdessen selbst auf.",
     "siphonShield": "Nimmt bis zu {{n}} deines Schilds und legt es sich an.",
-    "bargain": "Stellt {{n}} Schrott in Rechnung: Zahlst du, heilt der Gegner {{heal}}; kannst du nicht, trifft er für {{n}}.",
+    "bargain": "Stellt {{n}} Schrott in Rechnung: Zahlst du, heilt der Gegner {{heal}}; kannst du nicht, trifft er für {{hit}}.",
     "enrage": "Wut: +{{n}} auf jeden Treffer von jetzt an.",
     "hijack": "Greift deinen höchsten Fachwürfel und heftet ihn in einen Slot seiner Wahl.",
     "echoTotal": "Wirft deinen letzten Rundenschaden zurück, höchstens {{n}}.",

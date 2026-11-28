@@ -84,7 +84,7 @@ import {
 } from "@/stores/runStore";
 import type { SettingsValues } from "@/stores/settingsStore";
 import { useSummaryStore, type RunResult } from "@/stores/summaryStore";
-import { battleAnchors, dieAtClient, readHalos, type BattleAnchors } from "@/pixi/battle/anchors";
+import { battleAnchors, dieAtClient, readHalos, readIntentGlyphs, type BattleAnchors } from "@/pixi/battle/anchors";
 import { capturedTarget, draggedDie } from "@/pixi/battle/dragState";
 import { readFrames, readPerf, type PerfSnapshot } from "@/pixi/perf";
 import { faceOf } from "@/dice3d/faceLog";
@@ -181,6 +181,7 @@ export interface TestApi {
   chartBackdrop: () => ChartBackdropStats;
   dieFace: (uid: string) => number | null;
   halos: () => { uid: string; school: string; tint: string }[];
+  intentGlyphs: () => { id: string; text: string; visible: boolean }[];
   rollStyle: (id: RollStyle) => void;
   forge: (a: string, b: string, signature: string) => boolean;
   forecast: () => TurnForecast | null;
@@ -328,6 +329,12 @@ export const createTestApi = (): TestApi => ({
           ? {}
           : { startCharge: patch.startCharge }),
         ...(patch.ascension === undefined ? {} : { ascension: patch.ascension }),
+        ...(patch.sectorHpPct === undefined
+          ? {}
+          : { sectorHpPct: patch.sectorHpPct }),
+        ...(patch.sectorDmgPct === undefined
+          ? {}
+          : { sectorDmgPct: patch.sectorDmgPct }),
         ...(patch.inverted === undefined ? {} : { inverted: patch.inverted }),
         ...(patch.officers === undefined
           ? {}
@@ -363,6 +370,7 @@ export const createTestApi = (): TestApi => ({
       school: halo.school,
       tint: `#${halo.tint.toString(16).padStart(6, "0")}`,
     })),
+  intentGlyphs: () => readIntentGlyphs().map((glyph) => ({ ...glyph })),
   rollStyle: chooseRollStyle,
   forge: (a, b, signature) => {
     const deck = useRunStore.getState().deck;

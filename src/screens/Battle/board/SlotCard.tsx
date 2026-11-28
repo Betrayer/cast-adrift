@@ -11,6 +11,7 @@ import {
 } from '@/screens/Battle/board/slotText';
 import type { School } from '@/types/content';
 import styles from './Board.module.css';
+import { SlotRoot } from './SlotRoot';
 
 export interface SlotCardProps extends SlotViewProps {
   shrunk: boolean;
@@ -66,8 +67,12 @@ export const SlotCard = ({
   const note = affinityNote(t, slotId, slot, inherits);
 
   return (
-    <button
-      type="button"
+    <SlotRoot
+      preview={preview}
+      label={t(`battle:slot.${slotId}`)}
+      onTap={() => {
+        onTap(slotId);
+      }}
       {...(preview ? {} : { 'data-slot': slotId })}
       {...(preview || !goal ? {} : { 'data-goal': '1' })}
       {...(formula ? { 'data-formula': '1' } : {})}
@@ -79,12 +84,6 @@ export const SlotCard = ({
         occupiedBy !== undefined && styles.cardOccupied,
         blocked && styles.cardBlocked,
       )}
-      aria-label={t(`battle:slot.${slotId}`)}
-      aria-hidden={preview}
-      tabIndex={preview ? -1 : undefined}
-      onClick={() => {
-        if (!preview) onTap(slotId);
-      }}
     >
       <span className={styles.order} data-order={order}>
         {order}
@@ -133,6 +132,6 @@ export const SlotCard = ({
           ))}
         </span>
       ) : null}
-    </button>
+    </SlotRoot>
   );
 };

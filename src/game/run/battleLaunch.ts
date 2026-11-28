@@ -1,9 +1,12 @@
 import { ascensionMods } from "@/data/ascension";
 import { computeMutatorMods } from "@/data/mutators";
 import { echoStartCharge } from "@/data/echo";
-import { expandEncounterIds } from "@/data/enemies";
 import { REAL_SCHOOL_ORDER } from "@/data/schools";
 import { battleInitFromRun } from "@/game/run/battleInit";
+import {
+  reinforcementsFor,
+  type ConsumedBattleMods,
+} from "@/game/run/battleMods";
 import {
   buildEncounterIds,
   sectorDmgPct,
@@ -22,11 +25,7 @@ import {
 import { useAppStore } from "@/stores/appStore";
 import { useBattleStore } from "@/stores/battleStore";
 import { useMetaStore } from "@/stores/metaStore";
-import {
-  useRunStore,
-  type ConsumedBattleMods,
-  type RunState,
-} from "@/stores/runStore";
+import { useRunStore, type RunState } from "@/stores/runStore";
 import type { School } from "@/types/content";
 import type { FlagValue, ForcedBattle } from "@/types/events";
 
@@ -74,13 +73,6 @@ const runBattleInit = (
   };
 };
 
-const enemyCopiesOf = (enemyIds: readonly string[]): string[] => {
-  const copies = computeMutatorMods(useRunStore.getState().mutators).enemyCopies;
-  const first = expandEncounterIds(enemyIds)[0];
-  if (copies <= 0 || first === undefined) return [];
-  return Array.from({ length: copies }, () => first);
-};
-
 const launchRunBattle = (
   s: RunState,
   enemyIds: string[],
@@ -89,10 +81,7 @@ const launchRunBattle = (
   nodeKey: string,
   node: MapNode | undefined,
 ): void => {
-  const reinforcements = [
-    ...Array.from({ length: mods.enemyPlus }, () => "scavDrone"),
-    ...enemyCopiesOf(enemyIds),
-  ];
+  const reinforcements = reinforcementsFor(mods.enemyPlus, s.mutators, enemyIds);
   useBattleStore.getState().startBattle(
     {
       enemyIds,

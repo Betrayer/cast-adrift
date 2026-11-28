@@ -41,12 +41,15 @@ import {
   setDraggedDie,
 } from "@/pixi/battle/dragState";
 import { focusEnemy } from "@/pixi/battle/enemyFocus";
+import { boardIntentSteps, stepFigures } from "@/game/battle/intentFigures";
+import { intentGlyphText } from "@/pixi/battle/intentGlyph";
 import {
   boardRegion,
   dropTargetSelector,
   publishBattleAnchors,
   publishDieHitTest,
   publishHaloRead,
+  publishIntentGlyphRead,
   publishSelectionAnchor,
   reserveAnchor,
   reserveWellAt,
@@ -178,36 +181,6 @@ const WARD_RATE: Record<School, number> = {
   prismatic: 1.42,
 };
 
-const INTENT_GLYPH: Record<Intent["t"], string> = {
-  idle: "…",
-  attack: "⚔",
-  multi: "⚔",
-  mirrorHalf: "⚔",
-  mirrorSchool: "⚔",
-  enrage: "⚔",
-  echoTotal: "⚔",
-  bargain: "◈",
-  stealScrap: "◈",
-  shield: "⛨",
-  shieldAll: "⛨",
-  shieldGate: "▣",
-  siphonShield: "⇣",
-  healAllies: "✚",
-  charge: "⚡",
-  drainCharge: "⚡",
-  jamSlot: "⊘",
-  lockDie: "⛓",
-  summon: "✦",
-  capShrink: "▽",
-  twistDie: "↯",
-  swapValues: "⇄",
-  storm: "↯",
-  curseDie: "☠",
-  hijack: "↱",
-  foldOrder: "∞",
-  devourDie: "◉",
-};
-
 const ATTACK_INTENTS: ReadonlySet<Intent["t"]> = new Set([
   "attack",
   "multi",
@@ -216,18 +189,6 @@ const ATTACK_INTENTS: ReadonlySet<Intent["t"]> = new Set([
   "enrage",
   "echoTotal",
 ]);
-
-const intentAmount = (intent: Intent): string => {
-  if (intent.t === "multi") return `${String(intent.n)}×${String(intent.k)}`;
-  if ("n" in intent) return String(intent.n);
-  if (intent.t === "echoTotal") return String(intent.cap);
-  return "";
-};
-
-const intentLabelFor = (intent: Intent): string => {
-  const amount = intentAmount(intent);
-  return amount === "" ? INTENT_GLYPH[intent.t] : `${INTENT_GLYPH[intent.t]}${amount}`;
-};
 
 const intentTint = (intent: Intent): string =>
   ATTACK_INTENTS.has(intent.t) ? schools.red.text : tokens.dim;
@@ -500,6 +461,7 @@ export class BattleScene {
     publishBattleAnchors(null);
     publishDieHitTest(null);
     publishHaloRead(null);
+    publishIntentGlyphRead(null);
     publishSelectionAnchor(null);
     clearPool("battleFx");
     releaseDieTextures(this.app);
@@ -934,6 +896,16 @@ export class BattleScene {
       return this.dieAt(at.x, at.y);
     });
     publishHaloRead(() => this.haloLayer.read());
+    publishIntentGlyphRead(() =>
+      [...this.enemyViews].flatMap(([id, view]) => [
+        { id, text: view.intent.text, visible: view.intent.visible },
+        ...[...view.subsystemViews].flatMap(([subId, sub]) =>
+          sub.intent === undefined
+            ? []
+            : [{ id: subId, text: sub.intent.text, visible: sub.intent.visible }],
+        ),
+      ]),
+    );
     publishBattleAnchors({
       dice: state.dice.flatMap((die) => {
         const sprite = this.dieSprites.get(die.uid);
@@ -1152,6 +1124,7 @@ export class BattleScene {
   }
 
   private syncEnemies(state: BattleState): void {
+    const board = boardIntentSteps(state);
     for (const enemy of state.enemies) {
       const view = this.enemyViews.get(enemy.id);
       if (view === undefined) continue;
@@ -1177,11 +1150,12 @@ export class BattleScene {
           view.lock.visible = false;
         }
       }
+      const steps = board.get(enemy.id) ?? [];
       if (alive) {
         const hidden = hiddenIntentIds(state).has(enemy.id);
         view.intent.text = hidden
           ? HIDDEN_INTENT_GLYPH
-          : intentLabelFor(enemy.nextIntent);
+          : intentGlyphText(enemy.nextIntent, stepFigures(steps, null));
         view.intent.style.fill = hidden ? tokens.dim : intentTint(enemy.nextIntent);
         view.intent.visible = true;
       } else {
@@ -1229,7 +1203,7 @@ export class BattleScene {
         if (subView.intent === undefined) continue;
         const partIntent = sub.nextIntent;
         if (alive && sub.hp > 0 && partIntent !== undefined) {
-          subView.intent.text = intentLabelFor(partIntent);
+          subView.intent.text = intentGlyphText(partIntent, stepFigures(steps, sub.id));
           subView.intent.style.fill = intentTint(partIntent);
           subView.intent.visible =
             subView.intent.width <= this.layout.partLabel.reach;

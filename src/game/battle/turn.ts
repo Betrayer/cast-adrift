@@ -90,6 +90,12 @@ const applyHijack = (next: BattleSnapshot, rng: RngStream): void => {
   }
 };
 
+export const rerollAllowance = (
+  extraRerolls: number,
+  rerollUses: number,
+  singleCast: boolean,
+): number => (singleCast ? 0 : 1 + Math.max(0, extraRerolls) + rerollUses);
+
 export const advanceTurn = (
   snapshot: BattleSnapshot,
   streams: RngStreams,

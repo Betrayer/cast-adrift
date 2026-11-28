@@ -300,7 +300,7 @@
     "mirrorSchool": "Uderza za rozmiar twojej największej szkoły, do {{cap}}.",
     "drainCharge": "Wysysa {{n}} ładunku; jeśli go miałeś, wróg ładuje się sam.",
     "siphonShield": "Zabiera do {{n}} twojej tarczy i dokłada do własnej.",
-    "bargain": "Wystawia rachunek na {{n}} złomu: zapłać, a wróg leczy {{heal}}; nie masz czym — uderza na {{n}}.",
+    "bargain": "Wystawia rachunek na {{n}} złomu: zapłać, a wróg leczy {{heal}}; nie masz czym — uderza na {{hit}}.",
     "enrage": "Wściekłość: +{{n}} do każdego jego ciosu od teraz.",
     "hijack": "Chwyta twoją najwyższą kość i przybija ją w wybranym slocie.",
     "echoTotal": "Odbija obrażenia z twojej poprzedniej tury, do {{n}}.",

@@ -13,6 +13,12 @@ import {
 } from "@/game/run/axis";
 import { bayPurchasable, moduleSlots } from "@/game/run/bays";
 import { shipCargoHold } from "@/game/run/hold";
+import { withHullMaxDelta } from "@/game/run/hullMax";
+import {
+  consumeBattleModList,
+  type ConsumedBattleMods,
+  type RunBattleMod,
+} from "@/game/run/battleMods";
 import { interferenceStacksForStreak } from "@/game/run/interference";
 import { computeModuleMods, computeRunMods } from "@/game/run/runMods";
 import { mkTopFor } from "@/game/economy/prices";
@@ -48,19 +54,6 @@ export interface RunCargo {
   nodeId: NodeId;
   sectorIndex: number;
   takenRow: number;
-}
-
-export type BattleModKind = "startCharge" | "enemyPlus";
-
-export interface RunBattleMod {
-  kind: BattleModKind;
-  value: number;
-  battlesLeft: number;
-}
-
-export interface ConsumedBattleMods {
-  startCharge: number;
-  enemyPlus: number;
 }
 
 export interface RunEncounter {
@@ -463,18 +456,6 @@ export const runBayPurchasable = (s: RunValues): boolean =>
     s.baysPurchased,
   );
 
-export const withHullMaxDelta = (
-  s: Pick<RunValues, "hull" | "hullMax">,
-  delta: number,
-): Pick<RunValues, "hull" | "hullMax"> => {
-  if (delta === 0) return { hull: s.hull, hullMax: s.hullMax };
-  const hullMax = Math.max(1, s.hullMax + delta);
-  return {
-    hullMax,
-    hull: Math.min(hullMax, delta > 0 ? s.hull + delta : s.hull),
-  };
-};
-
 export const useRunStore = create<RunState>()((set, get) => ({
   ...createInitialRunValues(),
 
@@ -756,19 +737,9 @@ export const useRunStore = create<RunState>()((set, get) => ({
   },
 
   consumeBattleMods: () => {
-    const result: ConsumedBattleMods = { startCharge: 0, enemyPlus: 0 };
-    set((s) => {
-      const next: RunBattleMod[] = [];
-      for (const mod of s.battleMods) {
-        if (mod.battlesLeft <= 0) continue;
-        if (mod.kind === "startCharge") result.startCharge += mod.value;
-        else result.enemyPlus += mod.value;
-        const left = mod.battlesLeft - 1;
-        if (left > 0) next.push({ ...mod, battlesLeft: left });
-      }
-      return { battleMods: next };
-    });
-    return result;
+    const { consumed, left } = consumeBattleModList(get().battleMods);
+    set({ battleMods: left });
+    return consumed;
   },
 
   addBattleEndHeal: (n) => {

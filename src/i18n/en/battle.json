@@ -300,7 +300,7 @@
     "mirrorSchool": "Hits for the size of your largest school, capped at {{cap}}.",
     "drainCharge": "Drains {{n}} charge; if you had that much, it charges itself instead.",
     "siphonShield": "Takes up to {{n}} of your shield and adds it to its own.",
-    "bargain": "Bills {{n}} scrap: pay it and the enemy heals {{heal}}, run dry and it hits you for {{n}}.",
+    "bargain": "Bills {{n}} scrap: pay it and the enemy heals {{heal}}, run dry and it hits you for {{hit}}.",
     "enrage": "Enrages: +{{n}} to every hit it lands from now on.",
     "hijack": "Grabs your highest tray die and pins it into a slot of its choosing.",
     "echoTotal": "Echoes the damage you dealt last turn, capped at {{n}}.",

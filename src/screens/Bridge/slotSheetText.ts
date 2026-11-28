@@ -1,6 +1,8 @@
 import type { TFunction } from "i18next";
+import { CHART_NODE_BY_ID } from "@/data/chart";
 import { MODULE_BY_ID } from "@/data/modules";
 import type { RelevanceReason, SlotSource } from "@/game/battle/slotRelevance";
+import { chartNodeTitle } from "@/game/chart/describe";
 import type { SlotAffinity } from "@/game/battle/view/affinity";
 import { projectionText } from "@/screens/Battle/board/slotText";
 import type { SlotId } from "@/types/battle";
@@ -33,8 +35,18 @@ const reasonText = (t: SheetT, reason: RelevanceReason): string =>
 export const reasonsLine = (t: SheetT, reasons: readonly RelevanceReason[]): string =>
   [...new Set(reasons.map((reason) => reasonText(t, reason)))].join(" · ");
 
-export const sourceName = (t: SheetT, source: Pick<SlotSource, "name" | "id">): string =>
-  source.name === null ? source.id : t(source.name);
+export const chartNodeName = (t: SheetT, id: string): string => {
+  const node = CHART_NODE_BY_ID.get(id);
+  return node === undefined ? id : chartNodeTitle(node, t);
+};
+
+export const sourceName = (
+  t: SheetT,
+  source: Pick<SlotSource, "kind" | "name" | "id">,
+): string => {
+  if (source.kind === "chart") return chartNodeName(t, source.id);
+  return source.name === null ? source.id : t(source.name);
+};
 
 export const fitRouteText = (
   t: SheetT,

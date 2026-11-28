@@ -14,7 +14,7 @@ import {
   type CargoDef,
 } from "../../src/data/cargo";
 import { DIE_BY_ID } from "../../src/data/dice";
-import type { EchoNodeId } from "../../src/data/echo";
+import { echoVetoHull, type EchoNodeId } from "../../src/data/echo";
 import { CABIN_CAP } from "../../src/data/officers";
 import { MODULE_BY_ID } from "../../src/data/modules";
 import { moduleTags } from "../../src/data/modules/types";
@@ -56,16 +56,29 @@ import {
 import { generateShopModules, generateShopStock } from "../../src/game/economy/shop";
 import { shopPricePct } from "../../src/game/run/shopPrice";
 import { interferenceStacksForStreak } from "../../src/game/run/interference";
+import { battleModOf, type RunBattleMod } from "../../src/game/run/battleMods";
+import {
+  actValue,
+  CAMPAIGN_HORIZON,
+  CHARGE_HULL,
+  DRONE_HULL,
+  EVENT_FIGHT_HULL,
+  EVENT_FIGHT_SCRAP,
+  fightsLeft,
+} from "./fightPrices";
+import { withHullMaxDelta } from "../../src/game/run/hullMax";
+import { swapLowestPlan } from "../../src/game/run/swapLowest";
 import { computePerkMods } from "../../src/game/run/perkMods";
 import { computeModuleMods, computeRunMods } from "../../src/game/run/runMods";
 import type { PerkMods } from "../../src/data/perks/types";
 import {
+  MINIBOSS_DRAFT_FLOOR,
   rollPerkChoices,
   skipScrapFor,
   type DraftContext,
 } from "../../src/game/run/perkDraft";
 import { puzzleForNode } from "../../src/game/puzzles/selection";
-import type { MapGraph, MapNode } from "../../src/game/map/types";
+import type { MapGraph, MapNode, NodeType } from "../../src/game/map/types";
 import { edgeMarkFor } from "../../src/game/map/types";
 import type { ShipId } from "../../src/data/ships";
 import type { MkLevels } from "../../src/stores/runStore";
@@ -118,6 +131,11 @@ export interface RunState {
   shipId: ShipId;
   hull: number;
   hullMax: number;
+  battleEndHealRun: number;
+  battleMods: RunBattleMod[];
+  horizonSector: number;
+  usedMinibosses: string[];
+  counters: Record<string, number>;
   scrap: number;
   scrapEarned: number;
   scrapSpent: number;
@@ -220,12 +238,18 @@ export interface RunStateInit {
   officers?: readonly string[];
   officerLock?: boolean;
   echo?: EchoNodeId | null;
+  horizonSector?: number;
 }
 
 export const createRunState = (init: RunStateInit): RunState => ({
   shipId: init.shipId ?? "wanderer",
   hull: init.hull,
   hullMax: init.hullMax,
+  battleEndHealRun: 0,
+  battleMods: [],
+  horizonSector: init.horizonSector ?? CAMPAIGN_HORIZON,
+  usedMinibosses: [],
+  counters: {},
   scrap: 0,
   scrapEarned: 0,
   scrapSpent: 0,
@@ -595,6 +619,12 @@ const tradeTarget = (state: RunState, moduleId: string): number => {
 export const wouldTakeModule = (state: RunState, moduleId: string): boolean =>
   tradeTarget(state, moduleId) >= 0;
 
+const shiftHullMax = (state: RunState, delta: number): void => {
+  const next = withHullMaxDelta(state, delta);
+  state.hull = next.hull;
+  state.hullMax = next.hullMax;
+};
+
 export const takeModule = (state: RunState, moduleId: string): boolean => {
   const index = tradeTarget(state, moduleId);
   if (index === OWNED) return false;
@@ -608,11 +638,13 @@ export const takeModule = (state: RunState, moduleId: string): boolean => {
   const incumbent = state.modules[index];
   state.modules[index] = moduleId;
   if (incumbent !== undefined) {
+    shiftHullMax(state, -computeModuleMods([incumbent]).hullMaxDelta);
     gainModuleSale(
       state,
       moduleSellValue(MODULE_BY_ID.get(incumbent)?.price ?? 0),
     );
   }
+  shiftHullMax(state, computeModuleMods([moduleId]).hullMaxDelta);
   return true;
 };
 
@@ -747,21 +779,30 @@ export const grantSimOfficer = (state: RunState, officerId: string): boolean => 
   return true;
 };
 
+export const lethalHull = (state: RunState, target: number): number => {
+  const veto = echoVetoHull(state.echo);
+  const vetoes = veto > 0 && !state.echoUsed && state.hull > 0 && target <= 0;
+  if (vetoes) state.echoUsed = true;
+  return Math.max(0, Math.min(state.hullMax, vetoes ? veto : target));
+};
+
 export const applyEffectsToState = (
   state: RunState,
   effects: readonly EventEffect[],
   tideCap: number,
   loot?: RngStream,
+  lethal = false,
 ): void => {
   for (const effect of effects) {
     if (effect.k === "scrap") {
       if (effect.n >= 0) gain(state, effect.n);
       else spend(state, Math.min(state.scrap, -effect.n), "events");
     } else if (effect.k === "hull") {
-      state.hull = Math.max(1, Math.min(state.hullMax, state.hull + effect.n));
+      state.hull = lethal
+        ? lethalHull(state, state.hull + effect.n)
+        : Math.max(1, Math.min(state.hullMax, state.hull + effect.n));
     } else if (effect.k === "hullMax") {
-      state.hullMax = Math.max(1, state.hullMax + effect.n);
-      state.hull = Math.max(1, Math.min(state.hullMax, state.hull));
+      shiftHullMax(state, effect.n);
     } else if (effect.k === "tide") {
       state.tide = Math.max(0, Math.min(tideCap, state.tide + effect.n));
     } else if (effect.k === "axis") {
@@ -775,14 +816,22 @@ export const applyEffectsToState = (
           ? rollDrop(loot, DROP_WEIGHTS.battle)
           : dieForRarity(loot, effect.rarity));
       takeDie(state, defId);
-    } else if (effect.k === "swapLowestDie") {
-      state.deck.sort((a, b) => ptsForInstance(a) - ptsForInstance(b));
+    } else if (effect.k === "swapLowestDie" && loot !== undefined) {
+      const plan = swapLowestPlan(state.deck, loot);
+      if (plan !== null) {
+        state.deck.splice(plan.index, 1);
+        state.deck.push({ defId: plan.replacement });
+      }
     } else if (effect.k === "officer") {
       grantSimOfficer(state, effect.id);
     } else if (effect.k === "cargo") {
       state.pendingCargo = effect.id;
     } else if (effect.k === "shipRank") {
       gainSimShipRank(state, effect.n);
+    } else if (effect.k === "battleMod") {
+      state.battleMods.push(battleModOf(effect.mod, effect.n, effect.battles));
+    } else if (effect.k === "nodeMod" && effect.mod === "endHeal") {
+      state.battleEndHealRun += effect.n ?? 1;
     }
   }
 };
@@ -884,6 +933,7 @@ export const applyEdgeMotifs = (
 export const draftContext = (
   state: RunState,
   sector: number,
+  nodeType?: NodeType,
 ): DraftContext => ({
   owned: ordinaryPerks(state.perks),
   banished: state.banished,
@@ -892,6 +942,7 @@ export const draftContext = (
   modules: state.modules,
   shipId: "wanderer",
   draftsSinceRare: state.draftsSinceRare,
+  ...(nodeType === "miniboss" ? { floor: MINIBOSS_DRAFT_FLOOR } : {}),
 });
 
 const loadoutOf = (state: RunState): DraftLoadout => ({
@@ -973,13 +1024,9 @@ export const gainSimShipRank = (state: RunState, n: number): void => {
   }
 };
 
-const takePerk = (state: RunState, perkId: string): void => {
+export const takePerk = (state: RunState, perkId: string): void => {
   state.perks.push(perkId);
-  const picked = computePerkMods([perkId]);
-  if (picked.hullMaxDelta > 0) {
-    state.hullMax += picked.hullMaxDelta;
-    state.hull = Math.min(state.hullMax, state.hull + picked.hullMaxDelta);
-  }
+  shiftHullMax(state, computePerkMods([perkId]).hullMaxDelta);
 };
 
 const noteDraftRarity = (state: RunState, choices: readonly string[]): void => {
@@ -995,8 +1042,10 @@ export const runDraft = (
   state: RunState,
   sector: number,
   stream: RngStream,
+  nodeType?: NodeType,
 ): void => {
-  let choices = rollPerkChoices(stream, draftContext(state, sector));
+  const offer = (): string[] => rollPerkChoices(stream, draftContext(state, sector, nodeType));
+  let choices = offer();
   noteDraftRarity(state, choices);
   if (choices.length === 0) return;
 
@@ -1016,7 +1065,7 @@ export const runDraft = (
     spend(state, verdict.spent, "draftReroll");
     state.rerollUsed = true;
     state.draftRerolls += 1;
-    choices = rollPerkChoices(stream, draftContext(state, sector));
+    choices = offer();
     noteDraftRarity(state, choices);
     verdict = decideDraft(
       choices,
@@ -1044,6 +1093,8 @@ export const runDraft = (
 };
 
 const EVENT_HULL_VALUE = 6;
+
+const LOOT_VALUE = 30;
 
 const deckRefs = (state: RunState): DeckRef[] =>
   state.deck.flatMap((die) =>
@@ -1087,7 +1138,7 @@ const cargoEventValue = (
   return Math.max(0, cargoValue(state, def, sectorDef(sector).scrapMult));
 };
 
-const effectValue = (
+export const effectValue = (
   state: RunState,
   effect: EventEffect,
   sector: number,
@@ -1100,13 +1151,39 @@ const effectValue = (
   }
   if (effect.k === "hullMax") return effect.n * EVENT_HULL_VALUE * 2;
   if (effect.k === "tide") return -effect.n * hullValue(state);
-  if (effect.k === "loot") return 30;
+  if (effect.k === "loot") return LOOT_VALUE;
   if (effect.k === "officer") return officerOfferValue(state, effect.id, sector);
   if (effect.k === "cargo") return cargoEventValue(state, effect.id, sector);
+  if (effect.k === "battleMod") {
+    const mod = battleModOf(effect.mod, effect.n, effect.battles);
+    const perFight =
+      mod.kind === "enemyPlus"
+        ? -actValue(DRONE_HULL, sector)
+        : actValue(CHARGE_HULL, sector);
+    return mod.value * mod.battlesLeft * perFight * hullValue(state);
+  }
+  if (effect.k === "nodeMod" && effect.mod === "endHeal") {
+    return (effect.n ?? 1) * fightsLeft(sector, state.horizonSector) * EVENT_HULL_VALUE;
+  }
   return 0;
 };
 
-const outcomesValue = (
+export const followPaysDie = (follow: ForcedBattle): boolean =>
+  follow.loot?.die !== undefined || follow.loot?.rarity !== undefined;
+
+export const followValue = (
+  state: RunState,
+  follow: ForcedBattle | undefined,
+  sector: number,
+): number =>
+  follow === undefined
+    ? 0
+    : (follow.scrap ?? 0) +
+      (followPaysDie(follow) ? LOOT_VALUE : 0) +
+      actValue(EVENT_FIGHT_SCRAP, sector) -
+      actValue(EVENT_FIGHT_HULL, sector) * hullValue(state);
+
+export const outcomesValue = (
   state: RunState,
   outcomes: readonly Outcome[],
   sector: number,
@@ -1119,7 +1196,8 @@ const outcomesValue = (
     weight += w;
     total +=
       w *
-      outcome.effects.reduce((sum, e) => sum + effectValue(state, e, sector), 0);
+      (outcome.effects.reduce((sum, e) => sum + effectValue(state, e, sector), 0) +
+        followValue(state, outcome.follow, sector));
   }
   return weight === 0 ? 0 : total / weight;
 };
@@ -1207,6 +1285,7 @@ export const runEvent = (
     outcome.effects,
     tideCap,
     createStream(deriveSeed(seed, "loot")),
+    true,
   );
   state.eventsResolved += 1;
   state.eventScrap += state.scrap - scrapBefore;

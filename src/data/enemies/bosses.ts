@@ -213,7 +213,7 @@ export const BOSSES: readonly BossDef[] = [
   }),
   bossDef({
     id: "riftBranch",
-    hp: 55,
+    hp: 46,
     shell: true,
     coreLockAt: 1,
     claims: [

@@ -105,7 +105,7 @@ describe("ship boards", () => {
     expect(SHIP_BY_ID.get("foundry")?.passive?.kind).toBe("annealer");
     expect(SHIP_BY_ID.get("prism")?.passive?.kind).toBe("refractor");
     expect(SHIP_BY_ID.get("corsair")?.hullMax).toBe(30);
-    expect(SHIP_BY_ID.get("foundry")?.hullMax).toBe(32);
+    expect(SHIP_BY_ID.get("foundry")?.hullMax).toBe(40);
     expect(SHIP_BY_ID.get("prism")?.hullMax).toBe(28);
   });
 

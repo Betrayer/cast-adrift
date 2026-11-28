@@ -3,14 +3,13 @@ import { isAuthoredEnemy } from "@/game/battle/enemyPhase";
 import { computeMutatorMods } from "@/data/mutators";
 import {
   applyChargeAuras,
-  chargeAuraActive,
   intentHits,
   resolvePlayerPhase,
 } from "@/game/battle/resolver";
+import { enemyIntentSteps } from "@/game/battle/intentFigures";
 import { hiddenIntentIds, shownIntent } from "@/game/battle/intentVisibility";
 import { everyTurnFor } from "@/game/battle/setup";
 import { livingPartIntents } from "@/game/battle/target";
-import { applyStatus } from "@/game/battle/statuses";
 import type {
   BattleOutcome,
   BattleSnapshot,
@@ -129,20 +128,10 @@ export const mitigationOf = (
   snapshot: BattleSnapshot,
   enemy: EnemyState,
 ): Mitigation => {
-  const actor: EnemyState = { ...enemy, statuses: { ...enemy.statuses } };
-  if (chargeAuraActive(snapshot)) applyStatus(actor.statuses, "charge");
   let raw = 0;
   let expected = 0;
-  for (const intent of [
-    shownIntent(snapshot, enemy, hiddenIntentIds(snapshot)),
-    ...livingPartIntents(enemy),
-  ]) {
-    const hits = intentHits(snapshot, actor, intent);
-    if (hits.length > 0) {
-      delete actor.statuses.charge;
-      delete actor.statuses.jam;
-    }
-    for (const hit of hits) {
+  for (const step of enemyIntentSteps(snapshot, enemy)) {
+    for (const hit of step.hits) {
       raw += hit;
       expected += expectedHit(hit, snapshot.evasion);
     }

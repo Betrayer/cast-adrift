@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { cx } from '@/app/cx';
 import { SlotGlyph } from '@/screens/Battle/board/SlotCard';
+import { SlotRoot } from '@/screens/Battle/board/SlotRoot';
 import {
   affinityNote,
   projectionShort,
@@ -46,8 +47,12 @@ export const SlotPod = ({
   const note = affinityNote(t, slotId, slot, projection?.inherited ?? null);
 
   return (
-    <button
-      type="button"
+    <SlotRoot
+      preview={preview}
+      label={t(`battle:slot.${slotId}`)}
+      onTap={() => {
+        onTap(slotId);
+      }}
       {...(preview ? {} : { 'data-slot': slotId })}
       {...(preview || !goal ? {} : { 'data-goal': '1' })}
       data-school={school}
@@ -65,13 +70,7 @@ export const SlotPod = ({
         left: `${String(x - size / 2)}px`,
         top: `${String(y - size / 2)}px`,
       }}
-      aria-label={t(`battle:slot.${slotId}`)}
-      aria-hidden={preview}
-      tabIndex={preview ? -1 : undefined}
       title={note === null ? undefined : note}
-      onClick={() => {
-        if (!preview) onTap(slotId);
-      }}
     >
       <span className={styles.podOrder} data-order={order}>
         {order}
@@ -98,6 +97,6 @@ export const SlotPod = ({
         <span className={styles.podBlockedMark}>{t('battle:jam')}</span>
       ) : null}
       <span className={styles.podWell} {...(preview ? {} : { 'data-well': '' })} />
-    </button>
+    </SlotRoot>
   );
 };

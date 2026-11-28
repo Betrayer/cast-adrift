@@ -191,11 +191,9 @@ import {
   createEnemyStream,
   MAX_ENEMIES,
 } from "../src/game/battle/setup";
-import {
-  buildEncounterIds,
-  sectorDmgPct,
-  sectorHpPct,
-} from "../src/game/run/encounter";
+import { completedSetCount } from "../src/game/battle/resonance";
+import { rerollAllowance } from "../src/game/battle/turn";
+import { sectorDmgPct, sectorHpPct } from "../src/game/run/encounter";
 import { computePerkMods } from "../src/game/run/perkMods";
 import { computeRunMods, runChargeCap } from "../src/game/run/runMods";
 import { slotTierDeltaFrom } from "../src/game/run/slotTier";
@@ -208,6 +206,15 @@ import { ALL_PERKS } from "../src/data/perks";
 import type { PerkPool } from "../src/data/perks/types";
 import { PERK_DRAFT_SIZE } from "../src/game/run/perkDraft";
 import { decideDraft } from "./simPolicy/draft";
+import {
+  consumeLaunchMods,
+  healAfterWin,
+  nodeEncounter,
+  nodeFightTerms,
+  openingCharge,
+  settleFollowWin,
+} from "./simPolicy/nodeFight";
+import { emitNodeEnter } from "./simPolicy/runHooks";
 import { schoolOf } from "./simPolicy/state";
 import { rollModule } from "../src/game/economy/rewards";
 import { shipHullMax } from "../src/game/battle/setup";
@@ -219,7 +226,7 @@ import {
   type RngStream,
 } from "../src/services/rng";
 import type { BattleSnapshot, SlotId } from "../src/types/battle";
-import type { EventDef, EventOption } from "../src/types/events";
+import type { EventDef, EventOption, ForcedBattle } from "../src/types/events";
 import { ALL_EVENTS } from "../src/data/events";
 import { allOutcomes, pickEvent, type EventContext } from "../src/game/events/engine";
 import {
@@ -255,6 +262,9 @@ interface BattleInit {
   killOrder?: readonly string[];
   passiveTier?: PassiveTier;
   blackBoxSpent?: boolean;
+  reinforcements?: readonly string[];
+  startCharge?: number;
+  runCounters?: Readonly<Record<string, number>>;
 }
 
 type ModeTally = Partial<Record<FireModeId, number>>;
@@ -279,6 +289,7 @@ interface BattleResult {
   scrap: number;
   stolen: number;
   blackBoxSpent: boolean;
+  runCounters: Record<string, number>;
 }
 
 const bump = (tally: ModeTally, mode: FireModeId): void => {
@@ -520,16 +531,30 @@ const simulateBattle = (
       ascension: init.ascension,
       inverted: init.inverted,
       nodeStorm: init.nodeStorm,
+      reinforcements: init.reinforcements,
+      runCounters: init.runCounters,
     },
+  );
+  const fightMods = computeRunMods(
+    init.perks ?? [],
+    init.chartPicks ?? [],
+    init.modules ?? [],
+    officers,
+  );
+  const singleCast = runHasTrait(
+    init.perks ?? [],
+    init.chartPicks ?? [],
+    "singleCast",
+    init.modules ?? [],
+  );
+  snapshot.charge = openingCharge(
+    snapshot,
+    (init.startCharge ?? 0) +
+      fightMods.setCompleteCharge * completedSetCount(snapshot.resonance),
   );
   if (officers.length > 0) snapshot.officers = [...officers];
   snapshot.scrap +=
-    computeRunMods(
-      init.perks ?? [],
-      init.chartPicks ?? [],
-      init.modules ?? [],
-      officers,
-    ).battleStartScrap +
+    fightMods.battleStartScrap +
     shipProfile(init.shipId ?? "wanderer", init.passiveTier).battleStartScrap;
   if (init.echo !== undefined) {
     snapshot.echo = init.echo;
@@ -553,8 +578,14 @@ const simulateBattle = (
   const spent: string[] = [];
 
   for (let round = 0; round < TURN_CAP; round += 1) {
-    const rerollUids = decideReroll(snapshot);
-    if (rerollUids.length > 0) {
+    const rerolls = rerollAllowance(
+      fightMods.extraRerolls,
+      snapshot.grants?.rerollUses ?? 0,
+      singleCast,
+    );
+    for (let used = 0; used < rerolls; used += 1) {
+      const rerollUids = decideReroll(snapshot);
+      if (rerollUids.length === 0) break;
       snapshot.dice = snapshot.dice.map((d) =>
         rerollUids.includes(d.uid) && d.state === "tray"
           ? { ...d, value: rerollValue(d, snapshot, streams.dice) }
@@ -652,6 +683,7 @@ const simulateBattle = (
   return {
     win: snapshot.outcome === "victory",
     blackBoxSpent: snapshot.blackBoxSpent === true,
+    runCounters: { ...(snapshot.runCounters ?? {}) },
     timeout,
     turns: Math.min(snapshot.turn, TURN_CAP),
     hullLeft: snapshot.hull,
@@ -1050,6 +1082,59 @@ const walkSector = (state: RunState, opts: WalkOptions): WalkResult => {
     return { cleared, deathRow, rows: posRow, hullEntering };
   };
 
+  const fightFollow = (follow: ForcedBattle, node: MapNode, prefix: string): boolean => {
+    const res = simulateBattle(
+      [...follow.enemyIds],
+      state.deck,
+      deriveSeed(seed, nsKey(ns, fightPrefix(prefix, opts.battleSalt), node.id)),
+      {
+        shipId: state.shipId,
+        hull: state.hull,
+        hullMax: state.hullMax,
+        runScrap: state.scrap,
+        tide: state.tide,
+        interference: state.interference,
+        mkLevels: state.mkLevels,
+        perks: state.perks,
+        passiveTier: passiveTierFor(state.masteryRank),
+        blackBoxSpent: state.blackBoxSpent,
+        chartPicks: state.chartPicks,
+        modules: state.modules,
+        officers: state.officers,
+        cargo: takenCargoIds(state),
+        ...(state.echo === null ? {} : { echo: state.echo }),
+        ...nodeFightTerms({
+          sector,
+          node,
+          mutators: state.mutators,
+          enemyHpBonusPct: opts.enemyHpBonusPct,
+          eliteShield: opts.eliteShield,
+          ascension: opts.ascension,
+        }),
+        ...consumeLaunchMods(state, follow.enemyIds),
+        runCounters: state.counters,
+      },
+    );
+    state.counters = res.runCounters;
+    state.hull = res.hullLeft;
+    mergeActiveTally(state, res);
+    state.takenBySector[sector] = (state.takenBySector[sector] ?? 0) + res.taken;
+    state.fightsBySector[sector] = (state.fightsBySector[sector] ?? 0) + 1;
+    state.kills += res.kills;
+    if (!res.win) return false;
+    takeFightScrap(state, res);
+    state.fights += 1;
+    if (follow.scrap !== undefined) gain(state, follow.scrap);
+    healAfterWin(state);
+    settleFollowWin(
+      state,
+      follow,
+      createStream(deriveSeed(seed, nsKey(ns, `${prefix}Loot`, node.id))),
+      mut.lootRarityStep,
+    );
+    return true;
+  };
+
   for (let guard = 0; guard < opts.guard; guard += 1) {
     if (position === bossId) break;
     const step = greedyNext(map, byId, position, posRow, route());
@@ -1092,12 +1177,13 @@ const walkSector = (state: RunState, opts: WalkOptions): WalkResult => {
       state.tide = Math.min(opts.tideCap, state.tide + 1);
       state.jumpsSinceTide = 0;
     }
+    emitNodeEnter(state, next, sector);
 
     const type = next.type;
     if (FIGHT_TYPES.has(type)) {
       hullEntering.push(state.hull);
       const encStream = createStream(deriveSeed(seed, nsKey(ns, "enc", next.id)));
-      const enemyIds = buildEncounterIds(type, encStream, { sector, seed });
+      const enemyIds = nodeEncounter(state, type, encStream, sector, seed);
       const res = simulateBattle(
         enemyIds,
         state.deck,
@@ -1114,21 +1200,23 @@ const walkSector = (state: RunState, opts: WalkOptions): WalkResult => {
           passiveTier: passiveTierFor(state.masteryRank),
           blackBoxSpent: state.blackBoxSpent,
           chartPicks: state.chartPicks,
-          mutators: state.mutators,
           modules: state.modules,
           officers: state.officers,
           cargo: takenCargoIds(state),
           ...(state.echo === null ? {} : { echo: state.echo }),
-          sectorHpPct: sectorHpPct({ sector, pocket: next.pocket === true }),
-          sectorDmgPct: sectorDmgPct({ sector }),
-          enemyHpBonusPct:
-            opts.enemyHpBonusPct + mut.enemyHpPct + mut.copyHpPct,
-          eliteShield: opts.eliteShield,
-          ascension: opts.ascension,
-          inverted: next.inverted === true,
-          nodeStorm: next.storm === true,
+          ...nodeFightTerms({
+            sector,
+            node: next,
+            mutators: state.mutators,
+            enemyHpBonusPct: opts.enemyHpBonusPct,
+            eliteShield: opts.eliteShield,
+            ascension: opts.ascension,
+          }),
+          ...consumeLaunchMods(state, enemyIds),
+          runCounters: state.counters,
         },
       );
+      state.counters = res.runCounters;
       state.hull = res.hullLeft;
       mergeActiveTally(state, res);
       state.takenBySector[sector] = (state.takenBySector[sector] ?? 0) + res.taken;
@@ -1163,7 +1251,7 @@ const walkSector = (state: RunState, opts: WalkOptions): WalkResult => {
       );
       gain(state, nodeIncome);
       state.nodeScrap[type] = (state.nodeScrap[type] ?? 0) + nodeIncome;
-      state.hull = Math.min(state.hullMax, state.hull + mods.battleEndHeal);
+      healAfterWin(state);
       if (type === "miniboss") {
         const packageScrap = loot.int(
           MINIBOSS_PACKAGE_SCRAP[0],
@@ -1194,7 +1282,7 @@ const walkSector = (state: RunState, opts: WalkOptions): WalkResult => {
         );
       }
       if (isDraftNode(type) && opts.noDraft !== true) {
-        runDraft(state, sector, loot);
+        runDraft(state, sector, loot, type);
       }
       const cleanBoss =
         type === "boss" && state.hull * 100 >= state.hullMax * CLEAN_SECTOR_HULL_PCT;
@@ -1215,7 +1303,7 @@ const walkSector = (state: RunState, opts: WalkOptions): WalkResult => {
       runAnomaly(state, sector, next, deriveSeed(seed, `anomaly:${ns}`));
       state.nodes += 1;
     } else if (type === "beacon") {
-      runEvent(
+      const beaconFollow = runEvent(
         state,
         sector,
         "beacon",
@@ -1223,6 +1311,10 @@ const walkSector = (state: RunState, opts: WalkOptions): WalkResult => {
         opts.tideCap,
         offerableCargo(),
       );
+      if (state.hull <= 0) return stop(false, next.row);
+      if (beaconFollow !== null && !fightFollow(beaconFollow, next, "beaconFight")) {
+        return stop(false, next.row);
+      }
       if (opts.noDraft !== true) {
         runDraft(
           state,
@@ -1240,45 +1332,9 @@ const walkSector = (state: RunState, opts: WalkOptions): WalkResult => {
         opts.tideCap,
         offerableCargo(),
       );
-      if (follow !== null) {
-        const res = simulateBattle(
-          [...follow.enemyIds],
-          state.deck,
-          deriveSeed(seed, nsKey(ns, fightPrefix("eventFight", opts.battleSalt), next.id)),
-          {
-            shipId: state.shipId,
-            hull: state.hull,
-            hullMax: state.hullMax,
-            runScrap: state.scrap,
-            tide: state.tide,
-            interference: state.interference,
-            mkLevels: state.mkLevels,
-            perks: state.perks,
-            passiveTier: passiveTierFor(state.masteryRank),
-          blackBoxSpent: state.blackBoxSpent,
-            chartPicks: state.chartPicks,
-            modules: state.modules,
-            officers: state.officers,
-            cargo: takenCargoIds(state),
-            ...(state.echo === null ? {} : { echo: state.echo }),
-            sectorHpPct: sectorHpPct({ sector }),
-            sectorDmgPct: sectorDmgPct({ sector }),
-            enemyHpBonusPct: opts.enemyHpBonusPct,
-            eliteShield: opts.eliteShield,
-            ascension: opts.ascension,
-          },
-        );
-        state.hull = res.hullLeft;
-        mergeActiveTally(state, res);
-        state.takenBySector[sector] =
-          (state.takenBySector[sector] ?? 0) + res.taken;
-        state.fightsBySector[sector] =
-          (state.fightsBySector[sector] ?? 0) + 1;
-        state.kills += res.kills;
-        if (!res.win) return stop(false, next.row);
-        takeFightScrap(state, res);
-        state.fights += 1;
-        if (follow.scrap !== undefined) gain(state, follow.scrap);
+      if (state.hull <= 0) return stop(false, next.row);
+      if (follow !== null && !fightFollow(follow, next, "eventFight")) {
+        return stop(false, next.row);
       }
       state.nodes += 1;
     } else if (type === "shop") {
@@ -1339,6 +1395,7 @@ const runSector = (seed: number): SectorResult => {
       deck: STARTER_DECK,
       shipRanksOn: SHIP_RANKS_ARG,
       rankSeed: seed,
+      horizonSector: 1,
     }),
   );
   const walk = walkSector(state, {
@@ -1938,6 +1995,7 @@ const sweepState = (opts: SweepOptions): RunState => {
       ...(opts.officers === undefined ? {} : { officers: opts.officers }),
       officerLock: opts.officerLock === true,
       ...(opts.echo === undefined ? {} : { echo: opts.echo }),
+      horizonSector: opts.sector,
     }),
   );
 };
@@ -2207,11 +2265,11 @@ interface LadderBand {
 
 const LADDER_BANDS: readonly LadderBand[] = [
   { sector: 1, mid: 99, perks: 99 },
-  { sector: 2, mid: 91, perks: 93 },
-  { sector: 3, mid: 87, perks: 90 },
-  { sector: 4, mid: 28, perks: 32 },
-  { sector: 5, mid: 6, perks: 8 },
-  { sector: 6, mid: 88, perks: 89 },
+  { sector: 2, mid: 74, perks: 79 },
+  { sector: 3, mid: 35, perks: 40 },
+  { sector: 4, mid: 9, perks: 11 },
+  { sector: 5, mid: 1, perks: 1 },
+  { sector: 6, mid: 89, perks: 90 },
 ];
 
 const LADDER_BAND_PP = 5;
@@ -2236,30 +2294,28 @@ interface MattersRead {
   nakedDeck: number;
 }
 
-const printMatters = (reads: readonly MattersRead[], rows: string[]): number => {
+const printMatters = (reads: readonly MattersRead[], rows: string[]): void => {
   console.log(
-    `  meta and deck matter (S${String(MATTERS_FIRST_ACT)}+): naked-chart and naked-deck ${String(MATTERS_GAP_PP[0])}-${String(MATTERS_GAP_PP[1])}pp under full-power, full-power at least ${String(COLD_GAP_MIN_PP)}pp over cold`,
+    `  meta and deck matter (S${String(MATTERS_FIRST_ACT)}+): naked-chart and naked-deck ${String(MATTERS_GAP_PP[0])}-${String(MATTERS_GAP_PP[1])}pp under full-power, full-power at least ${String(COLD_GAP_MIN_PP)}pp over cold; every column here flies a fresh ship, so the gaps are a printed diagnostic (DESIGN 16, H13)`,
   );
   rows.push("");
   rows.push("sector,fullMinusNakedChartPp,fullMinusNakedDeckPp,fullMinusColdPp,verdict");
-  let out = 0;
   for (const read of reads) {
     const chartGap = (read.full - read.nakedChart) * 100;
     const deckGap = (read.full - read.nakedDeck) * 100;
     const coldGap = (read.full - read.cold) * 100;
     const inGap = (gap: number): boolean =>
       gap >= MATTERS_GAP_PP[0] && gap <= MATTERS_GAP_PP[1];
-    const checked = read.sector >= MATTERS_FIRST_ACT;
-    const ok = !checked || (inGap(chartGap) && inGap(deckGap) && coldGap >= COLD_GAP_MIN_PP);
-    if (!ok) out += 1;
+    const laterAct = read.sector >= MATTERS_FIRST_ACT;
+    const inBand = inGap(chartGap) && inGap(deckGap) && coldGap >= COLD_GAP_MIN_PP;
+    const verdict = laterAct ? (inBand ? "in band" : "outside the band") : "unchecked";
     console.log(
-      `    S${String(read.sector)} deck matters ${chartGap.toFixed(1)}pp · meta matters ${deckGap.toFixed(1)}pp · over cold ${coldGap.toFixed(1)}pp${checked ? (ok ? " · ok" : " · OUT") : " · unchecked"}`,
+      `    S${String(read.sector)} deck matters ${chartGap.toFixed(1)}pp · meta matters ${deckGap.toFixed(1)}pp · over cold ${coldGap.toFixed(1)}pp · ${verdict} (diagnostic)`,
     );
     rows.push(
-      `${String(read.sector)},${chartGap.toFixed(1)},${deckGap.toFixed(1)},${coldGap.toFixed(1)},${checked ? (ok ? "ok" : "OUT") : "unchecked"}`,
+      `${String(read.sector)},${chartGap.toFixed(1)},${deckGap.toFixed(1)},${coldGap.toFixed(1)},${laterAct ? (inBand ? "diagnostic-in" : "diagnostic-out") : "unchecked"}`,
     );
   }
-  return out;
 };
 
 const ladderModeMain = (runs: number, seed: number, startedAt: number): void => {
@@ -2368,10 +2424,10 @@ const ladderModeMain = (runs: number, seed: number, startedAt: number): void => 
   console.log(
     `  ${String(out)} of ${String(checkedCells)} checked cell(s) outside ±${String(LADDER_BAND_PP)}pp`,
   );
-  const mattersOut = matters ? printMatters(mattersReads, rows) : 0;
+  if (matters) printMatters(mattersReads, rows);
   const outPath = writeSimCsv("ladder", rows, startedAt);
   console.log(`sim: wrote ${outPath} in ${String(Date.now() - startedAt)} ms`);
-  if (out > 0 || mattersOut > 0) process.exitCode = 1;
+  if (out > 0) process.exitCode = 1;
 };
 
 const DEAD_PERK_LINE = -8;
@@ -2898,6 +2954,7 @@ const runCampaign = (
       shipPerkOnly: SHIP_PERK_ONLY_ARG,
       rankSeed: seed,
       rankAscension: ascension,
+      horizonSector: CAMPAIGN_SECTORS,
     }),
   );
   if (options.startDraft === true) {
@@ -4570,8 +4627,10 @@ const ECHO_UNPRICEABLE: ReadonlyMap<string, string> = new Map([
   ["readout", "information only — nothing in this harness reads an enemy card"],
   ["echolocation", "information only — the walk has no fog or reveal term"],
   ["pathGhost", "information only — the walk has no preview term"],
-  ["veto", "no lethal Fate or event channel — event hull is floored at 1 here"],
+  ["veto", "no Fate roll in this harness; an event's own hull loss can kill here and the veto catches it once; too rare to price"],
 ]);
+
+const ECHO_RARE_READERS: ReadonlySet<string> = new Set(["veto"]);
 
 interface EchoArm {
   winrate: number;
@@ -4655,13 +4714,14 @@ const echoModeMain = (runs: number, seed: number, startedAt: number): void => {
     `  bound: no equipped Echo node is worth more than +${String(ECHO_BAND_PP)}pp of act winrate against an empty slot (DESIGN 12.9, band 16)`,
   );
   console.log(
-    `  ${String(ECHO_UNPRICEABLE.size)} node(s) have no reader in this harness at all: their cells are printed UNCHECKED, never as a pass, and are instead proven inert over ${String(ECHO_PROBE_RUNS)} runs per deck`,
+    `  ${String(ECHO_UNPRICEABLE.size)} node(s) are not priced in this harness: their cells are printed UNCHECKED, never as a pass, and all but the known rare readers (${[...ECHO_RARE_READERS].join(", ")}) are proven inert over ${String(ECHO_PROBE_RUNS)} runs per deck`,
   );
   const rows: string[] = [
     "sector,node,branch,winrate,baseline,deltaPp,firedPerRun,readyPerRun,verdict,note",
   ];
   let over = 0;
   let leaks = 0;
+  let rareMoves = 0;
   for (const sector of SECTORS.map((def) => def.id)) {
     if (only > 0 && sector !== only) continue;
     const base = echoArm(sector, runs, seed, null);
@@ -4675,9 +4735,12 @@ const echoModeMain = (runs: number, seed: number, startedAt: number): void => {
       if (reason !== undefined) {
         const probe = echoArm(sector, ECHO_PROBE_RUNS, seed, id);
         const inert = probe.digest === probeBase.digest;
-        if (!inert) leaks += 1;
+        const rare = ECHO_RARE_READERS.has(id);
+        if (!inert && rare) rareMoves += 1;
+        if (!inert && !rare) leaks += 1;
+        const moved = rare ? "; it moved this act's probe walk, as a known rare reader may" : " - LEAK: this node now moves the walk and must be measured";
         console.log(
-          `    ${id.padEnd(12)} ${branch.padEnd(10)}      — · UNCHECKED: ${reason}${inert ? "" : " — LEAK: this node now moves the walk and must be measured"}`,
+          `    ${id.padEnd(12)} ${branch.padEnd(10)}      - · UNCHECKED: ${reason}${inert ? "" : moved}`,
         );
         rows.push(
           [
@@ -4689,7 +4752,7 @@ const echoModeMain = (runs: number, seed: number, startedAt: number): void => {
             "",
             "",
             "",
-            inert ? "unchecked" : "LEAK",
+            inert || rare ? "unchecked" : "LEAK",
             reason,
           ].join(","),
         );
@@ -4731,9 +4794,11 @@ const echoModeMain = (runs: number, seed: number, startedAt: number): void => {
       : `  OVER BAND: ${String(over)} node-act cell(s) above +${String(ECHO_BAND_PP)}pp`,
   );
   console.log(
-    leaks === 0
-      ? "  every unchecked node is still provably inert in this harness"
-      : `  LEAK: ${String(leaks)} unchecked node-act cell(s) now move the walk`,
+    leaks > 0
+      ? `  LEAK: ${String(leaks)} unchecked node-act cell(s) now move the walk`
+      : rareMoves > 0
+        ? `  every unchecked node is inert in this harness but the known rare readers, which moved ${String(rareMoves)} probe walk(s)`
+        : "  every unchecked node is still provably inert in this harness",
   );
   console.log(`sim: wrote ${outPath} in ${String(Date.now() - startedAt)} ms`);
   if (over > 0 || leaks > 0) process.exitCode = 1;

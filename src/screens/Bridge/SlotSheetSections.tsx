@@ -17,6 +17,7 @@ import type {
 import {
   affinityText,
   cellText,
+  chartNodeName,
   columnText,
   factText,
   fitRouteText,
@@ -448,41 +449,45 @@ export const ImproveSection = ({ model, t }: { model: SlotSheetModel; t: SheetT 
           ) : (
             <NextMk next={model.nextMk} modes={model.modes} t={t} />
           )}
-          <SubTitle>{t("run:bridge.sheet.chartAdvice")}</SubTitle>
-          {shown.length === 0 ? (
-            <Text size="xs" c={tokens.faint}>
-              {t("run:bridge.sheet.chartAdviceEmpty")}
-            </Text>
-          ) : (
-            shown.map((advice, index) => (
-              <div
-                key={advice.id}
-                className={styles.row}
-                data-sheet-chart={advice.id}
-                data-rise
-                style={riseStyle(index)}
-              >
-                <div className={styles.rowHead}>
-                  <Text size="sm" fw={600} c={tokens.text}>
-                    {advice.name === null ? advice.id : t(advice.name)}
-                  </Text>
-                  {advice.allocatable ? (
-                    <span className={cx(styles.tag, styles.tagOn)}>
-                      {t("run:bridge.sheet.chartReachable")}
-                    </span>
-                  ) : null}
-                </div>
-                <Text size="xs" c={tokens.dim}>
-                  {reasonsLine(t, advice.reasons)}
+          {model.chartDisabled ? null : (
+            <>
+              <SubTitle>{t("run:bridge.sheet.chartAdvice")}</SubTitle>
+              {shown.length === 0 ? (
+                <Text size="xs" c={tokens.faint}>
+                  {t("run:bridge.sheet.chartAdviceEmpty")}
                 </Text>
-              </div>
-            ))
+              ) : (
+                shown.map((advice, index) => (
+                  <div
+                    key={advice.id}
+                    className={styles.row}
+                    data-sheet-chart={advice.id}
+                    data-rise
+                    style={riseStyle(index)}
+                  >
+                    <div className={styles.rowHead}>
+                      <Text size="sm" fw={600} c={tokens.text}>
+                        {chartNodeName(t, advice.id)}
+                      </Text>
+                      {advice.allocatable ? (
+                        <span className={cx(styles.tag, styles.tagOn)}>
+                          {t("run:bridge.sheet.chartReachable")}
+                        </span>
+                      ) : null}
+                    </div>
+                    <Text size="xs" c={tokens.dim}>
+                      {reasonsLine(t, advice.reasons)}
+                    </Text>
+                  </div>
+                ))
+              )}
+              {more > 0 ? (
+                <Text size="xs" c={tokens.faint} data-sheet-chart-more={more}>
+                  {t("run:bridge.sheet.chartMore", { n: more })}
+                </Text>
+              ) : null}
+            </>
           )}
-          {more > 0 ? (
-            <Text size="xs" c={tokens.faint} data-sheet-chart-more={more}>
-              {t("run:bridge.sheet.chartMore", { n: more })}
-            </Text>
-          ) : null}
         </>
       )}
     </SheetSection>

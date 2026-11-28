@@ -177,6 +177,15 @@
         animation: flyL var(--fd, 9s) linear 1 forwards;
       }
 
+      .ship.rtl img {
+        transform: scaleX(-1);
+      }
+
+      .ship.rtl span {
+        left: auto;
+        right: 40px;
+      }
+
       @keyframes flyR {
         0% {
           transform: translateX(0) rotate(-3deg);
@@ -191,14 +200,13 @@
 
       @keyframes flyL {
         0% {
-          transform: translateX(calc(100vw + 180px)) scaleX(-1) rotate(3deg);
+          transform: translateX(calc(100vw + 180px)) rotate(-3deg);
         }
         50% {
-          transform: translateX(calc(50vw + 85px)) translateY(-10px) scaleX(-1)
-            rotate(-2deg);
+          transform: translateX(calc(50vw + 85px)) translateY(-10px) rotate(2deg);
         }
         100% {
-          transform: translateX(0) scaleX(-1) rotate(3deg);
+          transform: translateX(0) rotate(-3deg);
         }
       }
 

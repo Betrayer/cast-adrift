@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next';
 import { cx } from '@/app/cx';
 import { useCompactBox } from '@/app/viewportBox';
 import { SlotGlyph } from '@/screens/Battle/board/SlotCard';
+import { SlotRoot } from '@/screens/Battle/board/SlotRoot';
 import {
   affinityNote,
   projectionShort,
@@ -47,8 +48,12 @@ export const SlotRow = ({
       : t('battle:slot.cap', { cap: slot.cap, mk: slot.mk });
 
   return (
-    <button
-      type="button"
+    <SlotRoot
+      preview={preview}
+      label={t(`battle:slot.${slotId}`)}
+      onTap={() => {
+        onTap(slotId);
+      }}
       {...(preview ? {} : { 'data-slot': slotId })}
       {...(preview || !goal ? {} : { 'data-goal': '1' })}
       data-school={school}
@@ -59,12 +64,6 @@ export const SlotRow = ({
         occupiedBy !== undefined && styles.rowOccupied,
         blocked && styles.rowBlocked,
       )}
-      aria-label={t(`battle:slot.${slotId}`)}
-      aria-hidden={preview}
-      tabIndex={preview ? -1 : undefined}
-      onClick={() => {
-        if (!preview) onTap(slotId);
-      }}
     >
       <span className={styles.chip}>
         <span className={styles.chipOrder} data-order={order}>
@@ -105,6 +104,6 @@ export const SlotRow = ({
       {blocked ? (
         <span className={styles.blocked}>{t('battle:jam')}</span>
       ) : null}
-    </button>
+    </SlotRoot>
   );
 };

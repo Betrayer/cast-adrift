@@ -300,7 +300,7 @@
     "mirrorSchool": "Frappe selon la taille de ta plus grande école, plafonnée à {{cap}}.",
     "drainCharge": "Draine {{n}} de charge ; si tu l’avais, il se charge à la place.",
     "siphonShield": "Prend jusqu’à {{n}} de ton bouclier et l’ajoute au sien.",
-    "bargain": "Te facture {{n}} ferraille : paie et l’ennemi se soigne de {{heal}}, sinon il frappe pour {{n}}.",
+    "bargain": "Te facture {{n}} ferraille : paie et l’ennemi se soigne de {{heal}}, sinon il frappe pour {{hit}}.",
     "enrage": "Rage : +{{n}} à chacun de ses coups à partir de maintenant.",
     "hijack": "Attrape ton dé le plus haut et le cloue dans un emplacement de son choix.",
     "echoTotal": "Renvoie les dégâts du tour précédent, plafonnés à {{n}}.",

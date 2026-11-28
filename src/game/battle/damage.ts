@@ -55,7 +55,9 @@ export const isBodyImmune = (
   if (coreLocked(snapshot, enemy)) return true;
   return (
     def.guarded === true &&
-    aliveEnemies(snapshot).some((e) => e.id !== enemy.id)
+    aliveEnemies(snapshot).some(
+      (e) => e.id !== enemy.id && ENEMY_BY_ID.get(e.defId)?.guarded !== true,
+    )
   );
 };
 

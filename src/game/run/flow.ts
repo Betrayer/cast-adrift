@@ -88,7 +88,7 @@ import {
 import { emitBark, resetBarkMemory } from "@/game/narrative/barks";
 import { contractSectorOf, mapOptionsFor } from "@/game/run/mapOptions";
 import { computeRunMods, runChargeCap } from "@/game/run/runMods";
-import { rollPerkChoices } from "@/game/run/perkDraft";
+import { MINIBOSS_DRAFT_FLOOR, rollPerkChoices } from "@/game/run/perkDraft";
 import { recordAction, resetActionLog, syncActionStats } from "@/game/run/actionLog";
 import { emitRunHook } from "@/game/run/runEffects";
 import {
@@ -343,9 +343,13 @@ export const startRunMode = (options: StartRunOptions = {}): void => {
     setup.deckPreset ??
     withinHangarBudget(
       savedDeck,
-      hangarBudget(meta.level, hubBudgetBonus(meta.chartPicks)),
+      hangarBudget(meta.level, hubBudgetBonus(chartPicks)),
     );
-  if (deckIds !== savedDeck && setup.deckPreset === undefined) {
+  if (
+    deckIds !== savedDeck &&
+    setup.deckPreset === undefined &&
+    setup.chartDisabled !== true
+  ) {
     useMetaStore.getState().setDeck(deckIds);
   }
   const masteryRank =
@@ -838,7 +842,7 @@ export const completeNode = (result: NodeResult): void => {
     endRun(false);
     return;
   }
-  finalizeNode(node, result, null);
+  finalizeNode(node, result, beaconDraft(node, run));
 };
 
 export const finishRewards = (): void => {
@@ -865,17 +869,33 @@ const minibossPackage = (
   nodeId: NodeId,
 ): NonNullable<RunValues["pendingRewards"]> => ({
   dieDrop: null,
-  perkChoices: rollPerkChoices(lootStream, draftContext(run, "uncommon")),
+  perkChoices: contractPerksDisabled()
+    ? []
+    : rollPerkChoices(lootStream, draftContext(run, MINIBOSS_DRAFT_FLOOR)),
   dieChoices: [dieForRarity(lootStream, "rare", rarityStep)],
   moduleChoices: [rollModule(lootStream, run.modules, "uncommon")],
   voucher: true,
   draftNodeId: nodeId,
-  draftFloor: "uncommon",
+  draftFloor: MINIBOSS_DRAFT_FLOOR,
   packageScrap: lootStream.int(
     MINIBOSS_PACKAGE_SCRAP[0],
     MINIBOSS_PACKAGE_SCRAP[1],
   ),
 });
+
+export const beaconDraft = (
+  node: MapNode,
+  run: RunState,
+): NonNullable<RunValues["pendingRewards"]> | null => {
+  if (node.type !== "beacon" || contractPerksDisabled()) return null;
+  const choices = rollPerkChoices(
+    createStream(deriveSeed(run.seed, `beaconDraft:${node.id}`)),
+    draftContext(run),
+  );
+  if (choices.length === 0) return null;
+  noteDraftOffer(choices);
+  return { dieDrop: null, perkChoices: choices, draftNodeId: node.id };
+};
 
 const takeBattleTally = (): BattleTally =>
   battleTally(useBattleStore.getState());
@@ -1084,7 +1104,7 @@ export const resolveEventBattle = (): void => {
       setHull: won.setHull,
       kills: won.kills,
     },
-    null,
+    beaconDraft(node, useRunStore.getState()),
   );
 };
 

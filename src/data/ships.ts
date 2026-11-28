@@ -190,7 +190,7 @@ export const SHIPS: readonly ShipDef[] = [
     name: "content:ships.foundry.name",
     passiveName: "content:ships.foundry.passiveName",
     passiveDesc: "content:ships.foundry.passiveDesc",
-    hullMax: 32,
+    hullMax: 40,
     price: 2600,
     unlock: "shipFoundry",
     passive: { kind: "annealer", tierStep: 1 },

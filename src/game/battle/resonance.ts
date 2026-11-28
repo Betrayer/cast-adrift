@@ -45,6 +45,9 @@ export const resonanceAtLeast = (
   n: ResonanceThreshold,
 ): boolean => census.counts[school] >= n;
 
+export const completedSetCount = (census: ResonanceCensus): number =>
+  REAL_SCHOOL_ORDER.filter((school) => resonanceAtLeast(census, school, 4)).length;
+
 export const activeThresholds = (
   census: ResonanceCensus,
   school: School,

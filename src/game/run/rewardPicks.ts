@@ -1,6 +1,7 @@
 import { PERK_BY_ID } from "@/data/perks";
 import { ordinaryPerks } from "@/data/perks/ship";
 import { ptsForDie, sellValue } from "@/game/economy/prices";
+import { withHullMaxDelta } from "@/game/run/hullMax";
 import { grantDie, grantModule } from "@/game/run/inventory";
 import { logConsequence } from "@/game/run/journal";
 import {
@@ -17,11 +18,7 @@ import {
 } from "@/game/run/perkDraft";
 import { autosaveRun } from "@/game/run/snapshot";
 import { createStream, deriveSeed } from "@/services/rng";
-import {
-  useRunStore,
-  withHullMaxDelta,
-  type RunState,
-} from "@/stores/runStore";
+import { useRunStore, type RunState } from "@/stores/runStore";
 
 export const draftContext = (
   run: RunState,

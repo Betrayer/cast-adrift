@@ -130,6 +130,8 @@ export const SECTOR5_ENEMIES: readonly EnemyDef[] = [
       { k: "trait", is: "conditional" },
     ],
     pattern: [
+      { t: "shieldAll", n: 5 },
+      { t: "multi", n: 5, k: 3 },
       {
         when: { c: "playerHullPctLt", n: 40 },
         then: { t: "storm" },
@@ -150,6 +152,43 @@ export const SECTOR5_ENEMIES: readonly EnemyDef[] = [
       { t: "shieldGate", n: 6 },
       { t: "siphonShield", n: 6 },
       { t: "attack", n: 9 },
+    ],
+  }),
+  enemy({
+    id: "lastWord",
+    hp: 22,
+    role: "support",
+    guarded: true,
+    claims: [
+      { k: "trait", is: "guarded" },
+      { k: "trait", is: "conditional" },
+      { k: "intent", t: "jamSlot" },
+    ],
+    pattern: [
+      { t: "multi", n: 4, k: 3 },
+      {
+        when: { c: "playerShielded" },
+        then: { t: "jamSlot", k: 2 },
+        else: { t: "multi", n: 4, k: 3 },
+      },
+      { t: "shieldAll", n: 6 },
+    ],
+  }),
+  enemy({
+    id: "fixedPoint",
+    hp: 30,
+    role: "bruiser",
+    claims: [
+      { k: "intent", t: "attack" },
+      { k: "trait", is: "conditional" },
+    ],
+    pattern: [
+      { t: "attack", n: 7 },
+      {
+        when: { c: "playerHullPctLt", n: 50 },
+        then: { t: "attack", n: 12 },
+        else: { t: "shield", n: 8 },
+      },
     ],
   }),
 ];

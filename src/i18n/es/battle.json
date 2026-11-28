@@ -300,7 +300,7 @@
     "mirrorSchool": "Golpea por el tamaño de tu escuela mayor, con tope de {{cap}}.",
     "drainCharge": "Drena {{n}} de carga; si la tenías, se carga él en su lugar.",
     "siphonShield": "Se lleva hasta {{n}} de tu escudo y lo suma al suyo.",
-    "bargain": "Te cobra {{n}} de chatarra: si pagas, el enemigo se cura {{heal}}; si no puedes, te golpea por {{n}}.",
+    "bargain": "Te cobra {{n}} de chatarra: si pagas, el enemigo se cura {{heal}}; si no puedes, te golpea por {{hit}}.",
     "enrage": "Furia: +{{n}} a cada golpe suyo desde ahora.",
     "hijack": "Agarra tu dado más alto de la bandeja y lo clava en una ranura a su elección.",
     "echoTotal": "Repite el daño que hiciste el turno pasado, con tope de {{n}}.",

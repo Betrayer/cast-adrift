@@ -7,6 +7,7 @@ import { ENEMY_BY_ID } from '@/data/enemies';
 import { STATUS_KEYS } from '@/game/battle/statuses';
 import { schools } from '@/data/schools';
 import { aliveCoreParts, coreLocked, partDefOf } from '@/game/battle/damage';
+import { enemyIntentSteps, stepFigures } from '@/game/battle/intentFigures';
 import { intentHidden } from '@/game/battle/intentVisibility';
 import { mitigationOf } from '@/game/battle/view';
 import { focusEnemy, focusedEnemy, subscribeEnemyFocus } from '@/pixi/battle/enemyFocus';
@@ -58,6 +59,8 @@ export const EnemyDetail = () => {
   const heldOpenByWindow =
     def.shell === true && partsToBreak > 0 && snapshot.turn <= openUntil;
   const hidden = intentHidden(snapshot, enemy.id);
+  const steps = enemyIntentSteps(snapshot, enemy);
+  const figures = hidden ? null : stepFigures(steps, null);
   const readout =
     !hidden && echoReadsIntents(snapshot.echo)
       ? echoReadoutFor(def, enemy, snapshot.ascension)
@@ -99,11 +102,11 @@ export const EnemyDetail = () => {
         ) : null}
       </div>
       <div className={styles.sheetIntent} data-intent-hidden={hidden}>
-        {hidden ? t('battle:intent.hidden') : intentLabel(t, enemy.nextIntent)}
+        {hidden ? t('battle:intent.hidden') : intentLabel(t, enemy.nextIntent, figures)}
       </div>
       {hidden ? null : (
         <div className={styles.sheetWhy} data-intent-why={enemy.nextIntent.t}>
-          {intentExplain(t, enemy.nextIntent)}
+          {intentExplain(t, enemy.nextIntent, figures)}
         </div>
       )}
       {readout === null ? null : (
@@ -223,7 +226,7 @@ export const EnemyDetail = () => {
                   className={styles.subAura}
                   data-sub-intent={sub.nextIntent.t}
                 >
-                  {intentExplain(t, sub.nextIntent)}
+                  {intentExplain(t, sub.nextIntent, stepFigures(steps, sub.id))}
                 </span>
               )}
               {subDef?.onDeath === undefined ? null : (

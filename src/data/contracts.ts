@@ -78,7 +78,7 @@ const PRISM_DECK: readonly string[] = [
 
 export const CONTRACTS: readonly ContractDef[] = [
   contract("bareHull", {
-    setup: { ship: "wanderer", perksDisabled: true },
+    setup: { ship: "wanderer", perksDisabled: true, chartDisabled: true },
     goals: [
       { g: "win" },
       { g: "hullPctAtLeast", n: 50 },

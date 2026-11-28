@@ -101,6 +101,18 @@ describe("testApi", () => {
     expect(api.state().battle.dice).toEqual(first.battle.dice);
   });
 
+  it("setBattle spawns the enemies at the act scaling it is given", () => {
+    api.seedRun({ seed: 9 });
+    api.setBattle({ enemyIds: ["raider"], seed: 42 });
+    const base = useBattleStore.getState();
+    const baseHp = base.enemies[0]?.hpMax ?? 0;
+    expect([base.sectorHpPct, base.sectorDmgPct]).toEqual([0, 0]);
+    api.setBattle({ enemyIds: ["raider"], seed: 42, sectorHpPct: 126, sectorDmgPct: 170 });
+    const scaled = useBattleStore.getState();
+    expect([scaled.sectorHpPct, scaled.sectorDmgPct]).toEqual([126, 170]);
+    expect(scaled.enemies[0]?.hpMax ?? 0).toBeGreaterThan(baseHp);
+  });
+
   it("setBattle restores an exact snapshot when given one", () => {
     api.seedRun({ seed: 9 });
     api.setBattle({ enemyIds: ["raider"], seed: 42 });

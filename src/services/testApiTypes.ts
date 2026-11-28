@@ -89,6 +89,8 @@ export interface BattlePatch {
   chargeCap?: number;
   startCharge?: number;
   ascension?: number;
+  sectorHpPct?: number;
+  sectorDmgPct?: number;
   inverted?: boolean;
   officers?: readonly string[];
   echo?: EchoNodeId;
